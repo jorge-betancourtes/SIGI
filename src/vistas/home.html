@@ -1,0 +1,23 @@
+<section>
+  <p class="text-sm capitalize text-neutral-400" x-text="fecha"></p>
+  <h2 class="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">
+    Hola, <span x-text="primerNombre()"></span>
+  </h2>
+  <p class="mt-1 text-neutral-400">¿Qué quieres hacer hoy?</p>
+
+  <div class="mt-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+    <template x-for="accion in acciones" :key="accion.vista">
+      <a :href="'#/' + accion.vista" class="tile">
+        <span class="tile-icon">
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path :d="accion.icono" />
+          </svg>
+        </span>
+        <span>
+          <span class="block font-medium" x-text="accion.titulo"></span>
+          <span class="mt-1 block text-sm text-neutral-400" x-text="accion.descripcion"></span>
+        </span>
+      </a>
+    </template>
+  </div>
+</section>

@@ -1,0 +1,221 @@
+<section x-data="contratos">
+
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h2 class="text-2xl font-semibold tracking-tight sm:text-3xl">Contratos</h2>
+      <p class="mt-1 text-sm text-neutral-400" x-text="resumen"></p>
+    </div>
+    <button type="button" class="btn-primary sm:w-auto" @click="nuevo()">
+      <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+        <path d="M12 5v14M5 12h14" />
+      </svg>
+      Nuevo contrato
+    </button>
+  </div>
+
+  <div class="mt-6 flex flex-col gap-3 sm:flex-row">
+    <input type="search" class="input sm:flex-1" x-model="busqueda" autocomplete="off"
+           placeholder="Buscar por propiedad, unidad o arrendatario" aria-label="Buscar contratos" />
+    <select class="input sm:w-44" x-model="filtroEstado" aria-label="Filtrar por estado">
+      <option value="activos">Activos</option>
+      <option value="terminados">Terminados</option>
+      <option value="cancelados">Cancelados</option>
+      <option value="todos">Todos</option>
+    </select>
+  </div>
+
+  <div class="panel mt-4">
+    <p x-show="cargando" class="p-6 text-center text-sm text-neutral-400">Cargando…</p>
+
+    <div x-show="errorCarga" x-cloak class="p-6 text-center">
+      <p class="text-sm text-neutral-300" x-text="errorCarga"></p>
+      <button type="button" class="btn-secondary mt-3 sm:w-auto" @click="cargar()">Reintentar</button>
+    </div>
+
+    <p x-show="!cargando && !errorCarga && filtrados.length === 0" x-cloak
+       class="p-6 text-center text-sm text-neutral-400"
+       x-text="lista.length === 0 ? 'Aún no hay contratos. Agrega el primero.' : 'Sin resultados.'"></p>
+
+    <ul x-show="!cargando && !errorCarga" class="divide-y divide-white/10">
+      <template x-for="c in filtrados" :key="c.id">
+        <li>
+          <button type="button" class="list-row" @click="editar(c)">
+            <span class="min-w-0 flex-1">
+              <span class="block truncate font-medium" x-text="c.arrendatarioNombre"></span>
+              <span class="block truncate text-sm text-neutral-400">
+                <span x-text="c.propiedadNombre"></span> · <span x-text="c.unidadTexto"></span>
+              </span>
+              <span class="block truncate text-xs text-neutral-500">
+                <span x-text="vigenciaTexto(c)"></span>
+                <template x-if="corteTexto(c)"><span> · <span x-text="corteTexto(c)"></span></span></template>
+              </span>            </span>
+            <span class="flex shrink-0 flex-col items-end gap-1">
+              <span class="badge" x-text="'$' + Number(c.monto_renta).toLocaleString('es-MX') + ' · ' + frecuenciaEtiqueta(c.frecuencia_pago)"></span>
+              <span class="badge" :class="c.estado === 'activo' ? '' : 'badge-muted'"
+                    x-text="c.estado === 'activo' ? 'Activo' : (c.estado === 'terminado' ? 'Terminado' : 'Cancelado')"></span>
+            </span>
+          </button>
+        </li>
+      </template>
+    </ul>
+  </div>
+
+  <!-- Aviso -->
+  <div x-show="aviso" x-cloak x-transition.opacity role="status" x-text="aviso" class="toast"></div>
+
+  <!-- Formulario: hoja inferior en móvil, diálogo centrado en pantallas grandes -->
+  <div x-show="modal" x-cloak class="modal"
+       role="dialog" aria-modal="true" aria-labelledby="con-titulo"
+       @keydown.escape.window="cerrar()">
+    <div class="modal-fondo" @click="cerrar()"></div>
+
+    <form class="modal-panel" @submit.prevent="guardar()" novalidate autocomplete="off">
+
+      <div class="modal-header">
+        <h3 id="con-titulo" class="text-lg font-semibold"
+            x-text="editandoId ? 'Editar contrato' : 'Nuevo contrato'"></h3>
+        <button type="button" class="icon-btn -mr-2" @click="cerrar()" aria-label="Cerrar">
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <path d="M6 6l12 12M18 6L6 18" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="modal-body">
+
+        <p class="text-sm text-neutral-400">Los campos marcados con <span class="font-semibold text-white">*</span> son obligatorios; el resto es opcional.</p>
+
+        <section class="form-section">
+          <h4 class="section-title">Unidad</h4>
+          <div class="form-grid">
+            <div>
+              <label for="con-propiedad" class="label req">Propiedad</label>
+              <select id="con-propiedad" class="input" x-model="form.propiedad_id"
+                      @change="form.unidad_id = ''" :aria-invalid="!!errores.propiedad_id">
+                <option value="">Selecciona…</option>
+                <template x-for="p in propiedadesActivas" :key="p.id">
+                  <option :value="String(p.id)" x-text="p.nombre"></option>
+                </template>
+              </select>
+              <p class="field-error" x-show="errores.propiedad_id" x-cloak x-text="errores.propiedad_id"></p>
+            </div>
+
+            <div>
+              <label for="con-unidad" class="label req">Unidad</label>
+              <select id="con-unidad" class="input" x-model="form.unidad_id" @change="unidadElegida()"
+                      :disabled="!form.propiedad_id" :aria-invalid="!!errores.unidad_id">
+                <option value="">Selecciona…</option>
+                <template x-for="u in unidadesDisponibles" :key="u.id">
+                  <option :value="String(u.id)" x-text="u.identificador + ' · ' + (u.nivel || 'Sin nivel')"></option>
+                </template>
+              </select>
+              <p class="field-error" x-show="errores.unidad_id" x-cloak x-text="errores.unidad_id"></p>
+              <p class="field-hint" x-show="!errores.unidad_id && form.propiedad_id && unidadesDisponibles.length === 0" x-cloak>
+                No hay unidades libres en esta propiedad.
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <section class="form-section">
+          <h4 class="section-title">Arrendatario</h4>
+          <div class="form-grid">
+            <div class="col-full">
+              <label for="con-arrendatario" class="label req">Arrendatario</label>
+              <select id="con-arrendatario" class="input" x-model="form.arrendatario_id" :aria-invalid="!!errores.arrendatario_id">
+                <option value="">Selecciona…</option>
+                <template x-for="a in arrendatariosActivos" :key="a.id">
+                  <option :value="String(a.id)" x-text="a.nombre"></option>
+                </template>
+              </select>
+              <p class="field-error" x-show="errores.arrendatario_id" x-cloak x-text="errores.arrendatario_id"></p>
+            </div>
+          </div>
+        </section>
+
+        <section class="form-section">
+          <h4 class="section-title">Condiciones</h4>
+          <div class="form-grid">
+            <div>
+              <label for="con-inicio" class="label req">Fecha de inicio</label>
+              <input id="con-inicio" type="date" class="input" x-model="form.fecha_inicio" :aria-invalid="!!errores.fecha_inicio" />
+              <p class="field-error" x-show="errores.fecha_inicio" x-cloak x-text="errores.fecha_inicio"></p>
+            </div>
+
+            <div>
+              <label for="con-fin" class="label opt">Fecha de fin</label>
+              <input id="con-fin" type="date" class="input" x-model="form.fecha_fin" :aria-invalid="!!errores.fecha_fin" />
+              <p class="field-error" x-show="errores.fecha_fin" x-cloak x-text="errores.fecha_fin"></p>
+              <p class="field-hint" x-show="!errores.fecha_fin">Vacío si es indefinido.</p>
+            </div>
+
+            <div>
+              <label for="con-monto" class="label req">Renta</label>
+              <input id="con-monto" type="number" inputmode="decimal" min="0" step="0.01" class="input"
+                     x-model="form.monto_renta" :aria-invalid="!!errores.monto_renta" />
+              <p class="field-error" x-show="errores.monto_renta" x-cloak x-text="errores.monto_renta"></p>
+            </div>
+
+            <div>
+              <label for="con-frecuencia" class="label req">Frecuencia de pago</label>
+              <select id="con-frecuencia" class="input" x-model="form.frecuencia_pago" :aria-invalid="!!errores.frecuencia_pago">
+                <template x-for="f in frecuencias" :key="f.valor">
+                  <option :value="f.valor" x-text="f.etiqueta"></option>
+                </template>
+              </select>
+              <p class="field-error" x-show="errores.frecuencia_pago" x-cloak x-text="errores.frecuencia_pago"></p>
+            </div>
+
+                        <div x-show="form.frecuencia_pago === 'mensual'" x-cloak>
+              <label for="con-corte-mes" class="label opt">Día de corte</label>
+              <input id="con-corte-mes" type="number" inputmode="numeric" min="1" max="31" step="1" class="input"
+                     x-model="form.dia_corte_mensual" :aria-invalid="!!errores.dia_corte_mensual" />
+              <p class="field-error" x-show="errores.dia_corte_mensual" x-cloak x-text="errores.dia_corte_mensual"></p>
+              <p class="field-hint" x-show="!errores.dia_corte_mensual">Para calcular el próximo pago esperado.</p>
+            </div>
+
+            <div x-show="form.frecuencia_pago === 'semanal'" x-cloak>
+              <label for="con-corte-semana" class="label opt">Día de corte</label>
+              <select id="con-corte-semana" class="input" x-model="form.dia_corte_semanal">
+                <option value="">Sin especificar</option>
+                <template x-for="d in diasSemana" :key="d.valor">
+                  <option :value="d.valor" x-text="d.etiqueta"></option>
+                </template>
+              </select>
+            </div>
+
+            <p x-show="form.frecuencia_pago === 'quincenal'" x-cloak class="field-hint col-full">
+              Las quincenas se calculan fijas: los días 15 y último de cada mes.
+            </p>
+
+            <div x-show="editandoId" x-cloak>
+              <label for="con-estado" class="label req">Estado</label>
+              <select id="con-estado" class="input" x-model="form.estado">
+                <template x-for="e in estados" :key="e.valor">
+                  <option :value="e.valor" x-text="e.etiqueta"></option>
+                </template>
+              </select>
+              <p class="field-hint">Termina o cancela para liberar la unidad.</p>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <div class="modal-footer">
+        <p x-show="errorForm" x-cloak role="alert" x-text="errorForm" class="form-error"></p>
+        <div class="acciones-form">
+          <button type="button" x-show="editandoId" x-cloak class="btn-secondary"
+                  :disabled="guardando" @click="eliminar()"
+                  x-text="confirmandoEliminar ? '¿Seguro? Sí, eliminar' : 'Eliminar'"></button>
+          <div class="acciones-form-der">
+            <button type="button" class="btn-secondary" @click="cerrar()">Cancelar</button>
+            <button type="submit" class="btn-primary" :disabled="guardando">
+              <span x-text="guardando ? 'Guardando…' : 'Guardar'"></span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </form>
+  </div>
+
+</section>

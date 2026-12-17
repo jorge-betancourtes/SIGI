@@ -1,0 +1,247 @@
+<section x-data="arrendatarios">
+
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h2 class="text-2xl font-semibold tracking-tight sm:text-3xl">Arrendatarios</h2>
+      <p class="mt-1 text-sm text-neutral-400" x-text="resumen"></p>
+    </div>
+    <button type="button" class="btn-primary sm:w-auto" @click="nuevo()">
+      <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+        <path d="M12 5v14M5 12h14" />
+      </svg>
+      Nuevo arrendatario
+    </button>
+  </div>
+
+  <div class="mt-6 flex flex-col gap-3 sm:flex-row">
+    <input type="search" class="input sm:flex-1" x-model="busqueda" autocomplete="off"
+           placeholder="Buscar por nombre, RFC, teléfono o correo" aria-label="Buscar arrendatarios" />
+    <select class="input sm:w-44" x-model="filtro" aria-label="Filtrar por estado">
+      <option value="activos">Activos</option>
+      <option value="archivados">Archivados</option>
+      <option value="todos">Todos</option>
+    </select>
+  </div>
+
+  <div class="panel mt-4">
+    <p x-show="cargando" class="p-6 text-center text-sm text-neutral-400">Cargando…</p>
+
+    <div x-show="errorCarga" x-cloak class="p-6 text-center">
+      <p class="text-sm text-neutral-300" x-text="errorCarga"></p>
+      <button type="button" class="btn-secondary mt-3 sm:w-auto" @click="cargar()">Reintentar</button>
+    </div>
+
+    <p x-show="!cargando && !errorCarga && filtrados.length === 0" x-cloak
+       class="p-6 text-center text-sm text-neutral-400"
+       x-text="lista.length === 0 ? 'Aún no hay arrendatarios. Agrega el primero.' : 'Sin resultados.'"></p>
+
+    <ul x-show="!cargando && !errorCarga" class="divide-y divide-white/10">
+      <template x-for="a in filtrados" :key="a.id">
+        <li>
+          <button type="button" class="list-row" @click="editar(a)">
+            <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/10 text-sm font-semibold"
+                  x-text="inicial(a)"></span>
+            <span class="min-w-0 flex-1">
+              <span class="block truncate font-medium" :class="a.activo ? '' : 'text-neutral-500'" x-text="a.nombre"></span>
+              <span class="block truncate text-sm text-neutral-400" x-text="subtitulo(a)"></span>
+            </span>
+            <span class="flex shrink-0 flex-col items-end gap-1">
+              <span class="badge hidden sm:inline-flex" x-text="a.tipo_persona === 'moral' ? 'Persona moral' : 'Persona física'"></span>
+              <span x-show="a.contratosActivos > 0" class="badge">Con contrato</span>
+              <span x-show="!a.activo" class="badge badge-muted">Archivado</span>
+            </span>
+          </button>
+        </li>
+      </template>
+    </ul>
+  </div>
+
+  <!-- Aviso -->
+  <div x-show="aviso" x-cloak x-transition.opacity role="status" x-text="aviso" class="toast"></div>
+
+  <!-- Formulario: hoja inferior en móvil, diálogo centrado en pantallas grandes -->
+  <div x-show="modal" x-cloak class="modal"
+       role="dialog" aria-modal="true" aria-labelledby="arr-titulo"
+       @keydown.escape.window="cerrar()">
+    <div class="modal-fondo" @click="cerrar()"></div>
+
+    <form class="modal-panel" @submit.prevent="guardar()" novalidate autocomplete="off">
+
+      <div class="modal-header">
+        <h3 id="arr-titulo" class="text-lg font-semibold"
+            x-text="editandoId ? 'Editar arrendatario' : 'Nuevo arrendatario'"></h3>
+        <button type="button" class="icon-btn -mr-2" @click="cerrar()" aria-label="Cerrar">
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <path d="M6 6l12 12M18 6L6 18" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="modal-body">
+
+        <p class="text-sm text-neutral-400">Los campos marcados con <span class="font-semibold text-white">*</span> son obligatorios; el resto es opcional.</p>
+
+        <!-- Tipo de persona -->
+        <div>
+          <p class="label req">Tipo de persona</p>
+          <div class="seg-group" role="group" aria-label="Tipo de persona">
+            <button type="button" :class="form.tipo_persona === 'fisica' ? 'seg seg-active' : 'seg'"
+                    @click="form.tipo_persona = 'fisica'">Persona física</button>
+            <button type="button" :class="form.tipo_persona === 'moral' ? 'seg seg-active' : 'seg'"
+                    @click="form.tipo_persona = 'moral'">Persona moral</button>
+          </div>
+        </div>
+
+        <!-- Datos generales -->
+        <section class="form-section">
+          <h4 class="section-title">Datos generales</h4>
+          <div class="form-grid">
+
+            <div class="col-full">
+              <label for="arr-nombre" class="label req"
+                     x-text="form.tipo_persona === 'moral' ? 'Razón social' : 'Nombre completo'"></label>
+              <input id="arr-nombre" class="input" x-model="form.nombre" :aria-invalid="!!errores.nombre" />
+              <p class="field-error" x-show="errores.nombre" x-cloak x-text="errores.nombre"></p>
+            </div>
+
+            <div>
+              <label for="arr-rfc" class="label opt">RFC</label>
+              <input id="arr-rfc" class="input uppercase" x-model="form.rfc" maxlength="13"
+                     autocapitalize="characters" spellcheck="false" :aria-invalid="!!errores.rfc"
+                     :placeholder="form.tipo_persona === 'moral' ? 'ABC010101AB1' : 'ABCD010101AB1'" />
+              <p class="field-error" x-show="errores.rfc" x-cloak x-text="errores.rfc"></p>
+              <p class="field-hint" x-show="!errores.rfc"
+                 x-text="form.tipo_persona === 'moral' ? '12 caracteres' : '13 caracteres'"></p>
+            </div>
+
+            <div x-show="form.tipo_persona === 'fisica'">
+              <label for="arr-curp" class="label opt">CURP</label>
+              <input id="arr-curp" class="input uppercase" x-model="form.curp" maxlength="18"
+                     autocapitalize="characters" spellcheck="false" :aria-invalid="!!errores.curp"
+                     placeholder="18 caracteres" />
+              <p class="field-error" x-show="errores.curp" x-cloak x-text="errores.curp"></p>
+              <p class="field-hint" x-show="!errores.curp">18 caracteres</p>
+            </div>
+
+            <div x-show="form.tipo_persona === 'moral'" x-cloak>
+              <label for="arr-representante" class="label req">Representante legal</label>
+              <input id="arr-representante" class="input" x-model="form.representante_legal"
+                     :aria-invalid="!!errores.representante_legal" />
+              <p class="field-error" x-show="errores.representante_legal" x-cloak x-text="errores.representante_legal"></p>
+            </div>
+
+            <div class="col-full">
+              <label for="arr-ocupacion" class="label opt"
+                     x-text="form.tipo_persona === 'moral' ? 'Giro o actividad' : 'Ocupación'"></label>
+              <input id="arr-ocupacion" class="input" x-model="form.ocupacion" />
+            </div>
+          </div>
+        </section>
+
+        <!-- Contacto -->
+        <section class="form-section">
+          <h4 class="section-title">Contacto</h4>
+          <div class="form-grid">
+            <div>
+              <label for="arr-tel" class="label req">Teléfono</label>
+              <input id="arr-tel" type="tel" inputmode="tel" class="input" x-model="form.telefono"
+                     :aria-invalid="!!errores.telefono" />
+              <p class="field-error" x-show="errores.telefono" x-cloak x-text="errores.telefono"></p>
+            </div>
+            <div>
+              <label for="arr-tel2" class="label opt">Teléfono alterno</label>
+              <input id="arr-tel2" type="tel" inputmode="tel" class="input" x-model="form.telefono_alterno" />
+            </div>
+            <div class="col-full">
+              <label for="arr-correo" class="label opt">Correo</label>
+              <input id="arr-correo" type="email" inputmode="email" class="input" x-model="form.correo"
+                     :aria-invalid="!!errores.correo" />
+              <p class="field-error" x-show="errores.correo" x-cloak x-text="errores.correo"></p>
+            </div>
+            <div class="col-full">
+              <label for="arr-domicilio" class="label opt">Domicilio</label>
+              <textarea id="arr-domicilio" rows="2" class="input" x-model="form.domicilio"></textarea>
+            </div>
+          </div>
+        </section>
+
+        <!-- Identificación oficial -->
+        <section class="form-section">
+          <h4 class="section-title">Identificación oficial</h4>
+          <div class="form-grid">
+            <div>
+              <label for="arr-tipoid" class="label opt">Tipo</label>
+              <select id="arr-tipoid" class="input" x-model="form.tipo_identificacion">
+                <option value="">Sin especificar</option>
+                <option value="ine">INE</option>
+                <option value="pasaporte">Pasaporte</option>
+                <option value="licencia">Licencia de conducir</option>
+                <option value="cedula_profesional">Cédula profesional</option>
+                <option value="otro">Otra</option>
+              </select>
+            </div>
+            <div>
+              <label for="arr-numid" class="label opt">Número</label>
+              <input id="arr-numid" class="input" x-model="form.numero_identificacion" spellcheck="false" />
+            </div>
+          </div>
+        </section>
+
+        <!-- Contacto de emergencia -->
+        <section class="form-section">
+          <h4 class="section-title">Contacto de emergencia</h4>
+          <div class="form-grid">
+            <div>
+              <label for="arr-emerg-nombre" class="label opt">Nombre</label>
+              <input id="arr-emerg-nombre" class="input" x-model="form.contacto_emergencia_nombre" />
+            </div>
+            <div>
+              <label for="arr-emerg-tel" class="label opt">Teléfono</label>
+              <input id="arr-emerg-tel" type="tel" inputmode="tel" class="input" x-model="form.contacto_emergencia_telefono" />
+            </div>
+          </div>
+        </section>
+
+        <!-- Aval -->
+        <section class="form-section">
+          <h4 class="section-title">Aval u obligado solidario</h4>
+          <div class="form-grid">
+            <div>
+              <label for="arr-aval-nombre" class="label opt">Nombre</label>
+              <input id="arr-aval-nombre" class="input" x-model="form.aval_nombre" />
+            </div>
+            <div>
+              <label for="arr-aval-tel" class="label opt">Teléfono</label>
+              <input id="arr-aval-tel" type="tel" inputmode="tel" class="input" x-model="form.aval_telefono" />
+            </div>
+          </div>
+        </section>
+
+        <!-- Notas -->
+        <section class="form-section">
+          <h4 class="section-title">Notas</h4>
+          <div>
+            <label for="arr-notas" class="label opt">Observaciones</label>
+            <textarea id="arr-notas" rows="3" class="input" x-model="form.notas"></textarea>
+          </div>
+        </section>
+      </div>
+
+      <div class="modal-footer">
+        <p x-show="errorForm" x-cloak role="alert" x-text="errorForm" class="form-error"></p>
+        <div class="acciones-form">
+          <button type="button" x-show="editandoId" x-cloak class="btn-secondary"
+                  :disabled="guardando" @click="alternarActivo()"
+                  x-text="activoActual ? 'Archivar' : 'Reactivar'"></button>
+          <div class="acciones-form-der">
+            <button type="button" class="btn-secondary" @click="cerrar()">Cancelar</button>
+            <button type="submit" class="btn-primary" :disabled="guardando">
+              <span x-text="guardando ? 'Guardando…' : 'Guardar'"></span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </form>
+  </div>
+
+</section>

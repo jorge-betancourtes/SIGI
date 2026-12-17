@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#262626" />
+    <title>Nueva contraseña · Sistema Integral de Gestión Inmobiliaria</title>
+  </head>
+  <body>
+    <main class="flex min-h-dvh items-center justify-center bg-neutral-800 px-4 py-8">
+      <div class="w-full max-w-sm" x-data="restablecer">
+
+        <div class="mb-8 text-center">
+          <div class="mx-auto mb-5 flex h-12 w-12 items-center justify-center rounded-xl bg-white text-neutral-900">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 21h16.5M4.5 3h15v18h-15V3zM9 7.5h1.5M13.5 7.5H15M9 12h1.5M13.5 12H15M10.5 21v-4.5h3V21" />
+            </svg>
+          </div>
+          <h1 class="text-balance text-xl font-semibold leading-snug tracking-tight text-white sm:text-2xl">
+            Nueva contraseña
+          </h1>
+        </div>
+
+        <!-- Verificando el enlace -->
+        <div x-show="estado === 'verificando'" class="card text-center">
+          <p class="text-sm text-neutral-400">Verificando enlace…</p>
+        </div>
+
+        <!-- Enlace inválido o vencido -->
+        <div x-show="estado === 'invalido'" x-cloak class="card space-y-4 text-center" role="alert">
+          <p class="font-medium text-white">El enlace no es válido o ya venció</p>
+          <p class="text-sm text-neutral-400">Pide uno nuevo para continuar.</p>
+          <a href="/recuperar.html" class="btn-primary">Pedir un enlace nuevo</a>
+        </div>
+
+        <!-- Formulario -->
+        <form x-show="estado === 'listo'" x-cloak class="card space-y-5" @submit.prevent="submit" novalidate>
+          <div>
+            <div class="mb-1.5 flex items-center justify-between">
+              <label for="password" class="text-sm font-medium text-neutral-300">Contraseña nueva</label>
+              <button type="button" class="text-xs font-medium text-neutral-400 underline underline-offset-2 hover:text-white"
+                      @click="showPassword = !showPassword"
+                      x-text="showPassword ? 'Ocultar' : 'Mostrar'"></button>
+            </div>
+            <input id="password" class="input" x-model="password"
+                   :type="showPassword ? 'text' : 'password'"
+                   autocomplete="new-password" placeholder="••••••••" required />
+            <p class="mt-1 text-xs text-neutral-500" x-text="'Mínimo ' + minimo + ' caracteres'"></p>
+          </div>
+
+          <div>
+            <label for="confirmar" class="label">Confirmar contraseña</label>
+            <input id="confirmar" class="input" x-model="confirmar"
+                   :type="showPassword ? 'text' : 'password'"
+                   autocomplete="new-password" placeholder="••••••••" required />
+          </div>
+
+          <p x-show="error" x-cloak x-text="error" role="alert"
+             class="rounded-lg border-l-4 border-white bg-white/5 px-3 py-2 text-sm text-neutral-200"></p>
+
+          <button type="submit" class="btn-primary" :disabled="loading || !password || !confirmar">
+            <span x-text="loading ? 'Guardando…' : 'Guardar contraseña'"></span>
+          </button>
+        </form>
+
+        <!-- Listo -->
+        <div x-show="estado === 'hecho'" x-cloak class="card space-y-4 text-center" role="status">
+          <p class="font-medium text-white">Contraseña actualizada</p>
+          <a href="/app.html" class="btn-primary">Entrar al sistema</a>
+        </div>
+      </div>
+    </main>
+
+    <script type="module" src="/src/recuperacion.js"></script>
+  </body>
+</html>

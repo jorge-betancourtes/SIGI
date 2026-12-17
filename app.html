@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#262626" />
+    <title>Sistema Integral de Gestión Inmobiliaria</title>
+  </head>
+  <body class="bg-neutral-800 text-white antialiased">
+    <div
+      x-data="shell"
+      x-show="ready"
+      x-cloak
+      class="min-h-dvh"
+      @keydown.escape.window="sidebarOpen = false"
+    >
+      <!-- Fondo oscuro detrás del menú en móvil -->
+      <div
+        x-show="sidebarOpen"
+        x-cloak
+        @click="sidebarOpen = false"
+        class="fixed inset-0 z-30 bg-black/60 lg:hidden"
+        aria-hidden="true"
+      ></div>
+
+      <!-- Sidebar -->
+      <aside
+        class="fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-white/10 bg-neutral-900 transition-transform duration-200 lg:translate-x-0"
+        :class="sidebarOpen ? 'translate-x-0' : '-translate-x-full'"
+      >
+        <div
+          class="flex h-16 shrink-0 items-center gap-3 border-b border-white/10 px-5"
+        >
+          <div
+            class="flex h-9 w-9 items-center justify-center rounded-lg bg-white text-neutral-900"
+          >
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              class="h-5 w-5"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              stroke-width="1.75"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path
+                d="M3.75 21h16.5M4.5 3h15v18h-15V3zM9 7.5h1.5M13.5 7.5H15M9 12h1.5M13.5 12H15M10.5 21v-4.5h3V21"
+              />
+            </svg>
+          </div>
+          <span class="text-sm font-semibold tracking-tight"
+            >Panel de control</span
+          >
+        </div>
+
+        <nav
+          class="flex-1 space-y-1 overflow-y-auto px-3 py-4"
+          aria-label="Principal"
+        >
+          <template x-for="item in items" :key="item.id">
+            <a
+              :href="'#/' + item.id"
+              :class="vista === item.id ? 'nav-link nav-link-active' : 'nav-link'"
+              :aria-current="vista === item.id ? 'page' : null"
+            >
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                class="h-5 w-5 shrink-0"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                stroke-width="1.75"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path :d="item.icono" />
+              </svg>
+              <span x-text="item.titulo"></span>
+            </a>
+          </template>
+        </nav>
+
+        <div class="border-t border-white/10 p-4">
+          <p class="truncate text-sm font-medium" x-text="nombre"></p>
+          <p class="mb-3 truncate text-xs text-neutral-400" x-text="email"></p>
+          <button type="button" class="btn-secondary" @click="cerrarSesion()">
+            Cerrar sesión
+          </button>
+        </div>
+      </aside>
+
+      <!-- Contenido -->
+      <div class="lg:pl-64">
+        <header
+          class="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-white/10 bg-neutral-800/90 px-4 backdrop-blur sm:px-6"
+        >
+          <button
+            type="button"
+            class="icon-btn -ml-2 lg:hidden"
+            @click="sidebarOpen = true"
+            aria-label="Abrir menú"
+            :aria-expanded="sidebarOpen"
+          >
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              class="h-6 w-6"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              stroke-width="1.75"
+              stroke-linecap="round"
+              aria-hidden="true"
+            >
+              <path d="M4 6h16M4 12h16M4 18h16" />
+            </svg>
+          </button>
+          <p class="truncate text-sm font-semibold tracking-tight sm:text-base">
+            Sistema Integral de Gestión Inmobiliaria
+          </p>
+        </header>
+
+        <main
+          class="mx-auto w-full max-w-5xl px-4 py-8 sm:px-6 lg:py-10"
+          x-ref="vista"
+        ></main>
+      </div>
+    </div>
+
+    <script type="module" src="/src/app.js"></script>
+  </body>
+</html>

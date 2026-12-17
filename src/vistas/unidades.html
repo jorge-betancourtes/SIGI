@@ -1,0 +1,222 @@
+<section x-data="unidades">
+
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h2 class="text-2xl font-semibold tracking-tight sm:text-3xl">Unidades</h2>
+      <p class="mt-1 text-sm text-neutral-400" x-text="resumen"></p>
+    </div>
+    <button type="button" class="btn-primary sm:w-auto" @click="nueva()" :disabled="!propiedadId">
+      <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+        <path d="M12 5v14M5 12h14" />
+      </svg>
+      Nueva unidad
+    </button>
+  </div>
+
+  <!-- Sin propiedades -->
+  <div x-show="propiedadesActivas.length === 0" x-cloak class="panel mt-6 p-6 text-center">
+    <p class="text-neutral-300">Primero necesitas una propiedad activa.</p>
+    <a href="#/propiedades" class="mt-2 inline-block text-sm text-neutral-400 underline underline-offset-2 hover:text-white">Ir a Propiedades</a>
+  </div>
+
+  <template x-if="propiedadesActivas.length > 0">
+    <div>
+      <div class="mt-6 flex flex-col gap-3 sm:flex-row">
+        <select class="input sm:flex-1" x-model="propiedadId" @change="cambiarPropiedad()" aria-label="Propiedad">
+          <template x-for="p in propiedadesActivas" :key="p.id">
+            <option :value="String(p.id)" x-text="p.nombre"></option>
+          </template>
+        </select>
+      </div>
+
+      <div class="mt-3 flex flex-col gap-3 sm:flex-row">
+        <input type="search" class="input sm:flex-1" x-model="busqueda" autocomplete="off"
+               placeholder="Buscar por identificador o nivel" aria-label="Buscar unidades" />
+        <select class="input sm:w-44" x-model="filtroTipo" aria-label="Filtrar por tipo">
+          <option value="todos">Todos los tipos</option>
+          <template x-for="t in tipos" :key="t.valor">
+            <option :value="t.valor" x-text="t.etiqueta"></option>
+          </template>
+        </select>
+        <select class="input sm:w-44" x-model="filtroEstado" aria-label="Filtrar por estado">
+          <option value="todas">Todas</option>
+          <option value="ocupadas">Ocupadas</option>
+          <option value="libres">Libres</option>
+          <option value="mantenimiento">En mantenimiento</option>
+        </select>
+      </div>
+
+      <div class="panel mt-4">
+        <p x-show="cargando" class="p-6 text-center text-sm text-neutral-400">Cargando…</p>
+
+        <div x-show="errorCarga" x-cloak class="p-6 text-center">
+          <p class="text-sm text-neutral-300" x-text="errorCarga"></p>
+          <button type="button" class="btn-secondary mt-3 sm:w-auto" @click="cargar()">Reintentar</button>
+        </div>
+
+        <p x-show="!cargando && !errorCarga && agrupadas.length === 0" x-cloak
+           class="p-6 text-center text-sm text-neutral-400"
+           x-text="lista.length === 0 ? 'Esta propiedad aún no tiene unidades. Agrega la primera.' : 'Sin resultados.'"></p>
+
+        <template x-if="!cargando && !errorCarga">
+          <div>
+            <template x-for="grupo in agrupadas" :key="grupo.nivel">
+              <div>
+                <p class="nivel-header" x-text="grupo.nivel"></p>
+                <ul class="divide-y divide-white/10">
+                  <template x-for="u in grupo.unidades" :key="u.id">
+                    <li>
+                      <button type="button" class="list-row" @click="editar(u)">
+                        <span class="min-w-0 flex-1">
+                          <span class="block truncate font-medium" x-text="u.identificador"></span>
+                          <span class="block truncate text-sm text-neutral-400">
+                            <span x-text="tipoEtiqueta(u.tipo)"></span>
+                            <template x-if="u.dimensiones_m2"><span> · <span x-text="u.dimensiones_m2"></span> m²</span></template>
+                            <template x-if="u.renta_referencia"><span> · $<span x-text="Number(u.renta_referencia).toLocaleString('es-MX')"></span></span></template>
+                          </span>
+                        </span>
+                        <span class="badge shrink-0" :class="u.ocupada ? '' : (u.en_mantenimiento ? '' : 'badge-muted')"
+                              x-text="estadoUnidad(u)"></span>
+                      </button>
+                    </li>
+                  </template>
+                </ul>
+              </div>
+            </template>
+          </div>
+        </template>
+      </div>
+    </div>
+  </template>
+
+  <!-- Aviso -->
+  <div x-show="aviso" x-cloak x-transition.opacity role="status" x-text="aviso" class="toast"></div>
+
+  <!-- Formulario: hoja inferior en móvil, diálogo centrado en pantallas grandes -->
+  <div x-show="modal" x-cloak class="modal"
+       role="dialog" aria-modal="true" aria-labelledby="uni-titulo"
+       @keydown.escape.window="cerrar()">
+    <div class="modal-fondo" @click="cerrar()"></div>
+
+    <form class="modal-panel" @submit.prevent="guardar()" novalidate autocomplete="off">
+
+      <div class="modal-header">
+        <h3 id="uni-titulo" class="text-lg font-semibold"
+            x-text="editandoId ? 'Editar unidad' : 'Nueva unidad'"></h3>
+        <button type="button" class="icon-btn -mr-2" @click="cerrar()" aria-label="Cerrar">
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <path d="M6 6l12 12M18 6L6 18" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="modal-body">
+
+        <p class="text-sm text-neutral-400">Los campos marcados con <span class="font-semibold text-white">*</span> son obligatorios; el resto es opcional.</p>
+
+        <section class="form-section">
+          <div class="form-grid">
+            <div class="col-full">
+              <label for="uni-propiedad" class="label req">Propiedad</label>
+              <select id="uni-propiedad" class="input" x-model="form.propiedad_id" :aria-invalid="!!errores.propiedad_id">
+                <template x-for="p in propiedadesActivas" :key="p.id">
+                  <option :value="String(p.id)" x-text="p.nombre"></option>
+                </template>
+              </select>
+              <p class="field-error" x-show="errores.propiedad_id" x-cloak x-text="errores.propiedad_id"></p>
+            </div>
+
+            <div>
+              <label for="uni-tipo" class="label req">Tipo</label>
+              <select id="uni-tipo" class="input" x-model="form.tipo" :aria-invalid="!!errores.tipo">
+                <template x-for="t in tipos" :key="t.valor">
+                  <option :value="t.valor" x-text="t.etiqueta"></option>
+                </template>
+              </select>
+              <p class="field-error" x-show="errores.tipo" x-cloak x-text="errores.tipo"></p>
+            </div>
+
+            <div>
+              <label for="uni-nivel" class="label opt">Nivel</label>
+              <input id="uni-nivel" class="input" x-model="form.nivel" placeholder="Ej. PB, 1, 2" />
+              <p class="field-hint">Libre: "PB", "1", "2A"…</p>
+            </div>
+
+            <div class="col-full">
+              <label for="uni-identificador" class="label req">Identificador</label>
+              <input id="uni-identificador" class="input" x-model="form.identificador"
+                     placeholder="Ej. Depto 3A, Local 1" :aria-invalid="!!errores.identificador" />
+              <p class="field-error" x-show="errores.identificador" x-cloak x-text="errores.identificador"></p>
+              <p class="field-hint" x-show="!errores.identificador">Debe ser único dentro de esta propiedad.</p>
+            </div>
+
+            <div>
+              <label for="uni-m2" class="label opt">Superficie (m²)</label>
+              <input id="uni-m2" type="number" inputmode="decimal" min="0" step="0.01" class="input"
+                     x-model="form.dimensiones_m2" :aria-invalid="!!errores.dimensiones_m2" />
+              <p class="field-error" x-show="errores.dimensiones_m2" x-cloak x-text="errores.dimensiones_m2"></p>
+            </div>
+
+            <div>
+              <label for="uni-renta" class="label opt">Renta de referencia (MXN)</label>
+              <input id="uni-renta" type="number" inputmode="decimal" min="0" step="0.01" class="input"
+                     x-model="form.renta_referencia" :aria-invalid="!!errores.renta_referencia" />
+              <p class="field-error" x-show="errores.renta_referencia" x-cloak x-text="errores.renta_referencia"></p>
+              <p class="field-hint" x-show="!errores.renta_referencia">La renta real de cada arrendatario se captura en su contrato.</p>
+            </div>
+
+                   <div x-show="form.tipo === 'departamento'" x-cloak>
+              <label for="uni-recamaras" class="label opt">Recámaras</label>
+              <input id="uni-recamaras" type="number" inputmode="numeric" min="0" max="20" step="1" class="input"
+                     x-model="form.numero_recamaras" :aria-invalid="!!errores.numero_recamaras" />
+              <p class="field-error" x-show="errores.numero_recamaras" x-cloak x-text="errores.numero_recamaras"></p>
+            </div>
+
+            <div class="col-full">
+              <label class="dueno-check">
+                <input type="checkbox" class="check" x-model="form.en_mantenimiento" />
+                <span>En mantenimiento</span>
+              </label>
+            </div>
+
+            <div class="col-full">
+              <label for="uni-descripcion" class="label opt">Descripción</label>
+              <textarea id="uni-descripcion" rows="2" class="input" x-model="form.descripcion"
+                        placeholder="Detalles útiles: distribución, acabados, algo a tener en cuenta…"></textarea>
+            </div>
+          </div>
+        </section>
+
+        <section class="form-section">
+          <h4 class="section-title">Contratos de servicios</h4>
+          <div class="form-grid">
+            <div>
+              <label for="uni-cfe" class="label opt">Número de contrato CFE</label>
+              <input id="uni-cfe" class="input" x-model="form.numero_contrato_cfe" spellcheck="false" />
+            </div>
+            <div>
+              <label for="uni-agua" class="label opt">Número de contrato de agua</label>
+              <input id="uni-agua" class="input" x-model="form.numero_contrato_agua" spellcheck="false" />
+            </div>
+          </div>
+        </section>
+      </div>   
+
+      <div class="modal-footer">
+        <p x-show="errorForm" x-cloak role="alert" x-text="errorForm" class="form-error"></p>
+        <div class="acciones-form">
+          <button type="button" x-show="editandoId" x-cloak class="btn-secondary"
+                  :disabled="guardando" @click="eliminar()"
+                  x-text="confirmandoEliminar ? '¿Seguro? Sí, eliminar' : 'Eliminar'"></button>
+          <div class="acciones-form-der">
+            <button type="button" class="btn-secondary" @click="cerrar()">Cancelar</button>
+            <button type="submit" class="btn-primary" :disabled="guardando">
+              <span x-text="guardando ? 'Guardando…' : 'Guardar'"></span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </form>
+  </div>
+
+</section>

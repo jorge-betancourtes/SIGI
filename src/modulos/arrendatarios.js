@@ -1,0 +1,249 @@
+import { supabase } from '../supabase.js';
+
+const COLUMNAS = [
+  'id', 'tipo_persona', 'nombre', 'rfc', 'curp', 'representante_legal',
+  'tipo_identificacion', 'numero_identificacion',
+  'telefono', 'telefono_alterno', 'correo', 'domicilio', 'ocupacion',
+  'contacto_emergencia_nombre', 'contacto_emergencia_telefono',
+  'aval_nombre', 'aval_telefono', 'notas', 'activo',
+].join(', ');
+
+// Deben coincidir con los constraints de la base de datos
+const RFC_FISICA = /^[A-ZÑ&]{4}[0-9]{6}[A-Z0-9]{3}$/;
+const RFC_MORAL = /^[A-ZÑ&]{3}[0-9]{6}[A-Z0-9]{3}$/;
+const CURP = /^[A-Z]{4}[0-9]{6}[HMX][A-Z]{5}[A-Z0-9][0-9]$/;
+
+const vacio = () => ({
+  tipo_persona: 'fisica',
+  nombre: '', rfc: '', curp: '', representante_legal: '',
+  tipo_identificacion: '', numero_identificacion: '',
+  telefono: '', telefono_alterno: '', correo: '', domicilio: '',
+  ocupacion: '',
+  contacto_emergencia_nombre: '', contacto_emergencia_telefono: '',
+  aval_nombre: '', aval_telefono: '',
+  notas: '',
+});
+
+const limpiar = (v) => {
+  const s = String(v ?? '').trim();
+  return s === '' ? null : s;
+};
+
+const normalizar = (s) =>
+  String(s ?? '').normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
+
+// Registro de la base -> valores del formulario (null -> '')
+function aForm(a) {
+  const f = vacio();
+  for (const k of Object.keys(f)) {
+    if (a[k] !== null && a[k] !== undefined) f[k] = a[k];
+  }
+  return f;
+}
+
+// Formulario -> registro para la base ('' -> null, mayúsculas, coherencia por tipo)
+function aPayload(f) {
+  const p = {};
+  for (const k of Object.keys(f)) p[k] = limpiar(f[k]);
+  p.tipo_persona = f.tipo_persona;
+  p.rfc = p.rfc ? p.rfc.replace(/\s+/g, '').toUpperCase() : null;
+  p.curp = f.tipo_persona === 'fisica' && p.curp
+    ? p.curp.replace(/\s+/g, '').toUpperCase()
+    : null;
+  if (f.tipo_persona !== 'moral') p.representante_legal = null;
+  if (p.correo) p.correo = p.correo.toLowerCase();
+  return p;
+}
+
+function mensajeError(error) {
+  if (error.code === '23505') return 'Ya existe un arrendatario con ese RFC.';
+  if (error.code === '23514') return 'Algún dato no cumple el formato esperado. Revisa el RFC y la CURP.';
+  return 'No se pudo guardar. Intenta de nuevo.';
+}
+
+export default function registrarArrendatarios(Alpine) {
+  Alpine.data('arrendatarios', () => ({
+    lista: [],
+    cargando: true,
+    errorCarga: '',
+    busqueda: '',
+    filtro: 'activos',
+
+    modal: false,
+    editandoId: null,
+    form: vacio(),
+    errores: {},
+    errorForm: '',
+    guardando: false,
+
+    aviso: '',
+    _avisoTimer: null,
+
+    init() {
+      this.$watch('modal', (abierto) => {
+        document.body.classList.toggle('modal-abierto', abierto);
+      });
+      this.cargar();
+    },
+
+    destroy() {
+      document.body.classList.remove('modal-abierto');
+    },
+
+    async cargar(silencioso = false) {
+      if (!silencioso) this.cargando = true;
+      this.errorCarga = '';
+      const { data, error } = await supabase
+        .from('arrendatarios')
+        .select(`${COLUMNAS}, contratos(estado)`)
+        .order('nombre');
+      this.cargando = false;
+
+      if (error) {
+        console.error(error);
+        this.errorCarga = 'No se pudo cargar la lista.';
+        return;
+      }
+      this.lista = data.map((a) => ({
+        ...a,
+        contratosActivos: (a.contratos ?? []).filter((c) => c.estado === 'activo').length,
+      }));
+    },
+
+    get filtrados() {
+      const q = normalizar(this.busqueda).trim();
+      return this.lista.filter((a) => {
+        if (this.filtro === 'activos' && !a.activo) return false;
+        if (this.filtro === 'archivados' && a.activo) return false;
+        if (!q) return true;
+        const texto = [a.nombre, a.rfc, a.telefono, a.correo].filter(Boolean).join(' ');
+        return normalizar(texto).includes(q);
+      });
+    },
+
+    get resumen() {
+      if (this.cargando) return '';
+      const n = this.lista.filter((a) => a.activo).length;
+      return n === 1 ? '1 arrendatario activo' : `${n} arrendatarios activos`;
+    },
+
+    get activoActual() {
+      return this.lista.find((a) => a.id === this.editandoId)?.activo ?? true;
+    },
+
+    inicial(a) {
+      return (a.nombre || '?').trim().charAt(0).toUpperCase();
+    },
+
+    subtitulo(a) {
+      const partes = [a.rfc, a.telefono].filter(Boolean).join(' · ');
+      return partes || a.correo || 'Sin datos de contacto';
+    },
+
+    nuevo() {
+      this.editandoId = null;
+      this.form = vacio();
+      this.errores = {};
+      this.errorForm = '';
+      this.modal = true;
+    },
+
+    editar(a) {
+      this.editandoId = a.id;
+      this.form = aForm(a);
+      this.errores = {};
+      this.errorForm = '';
+      this.modal = true;
+    },
+
+    cerrar() {
+      if (!this.modal) return;
+      this.modal = false;
+    },
+
+    validar() {
+      const p = aPayload(this.form);
+      const errores = {};
+
+      if (!p.nombre) {
+        errores.nombre = this.form.tipo_persona === 'moral'
+          ? 'Escribe la razón social.'
+          : 'Escribe el nombre completo.';
+      }
+      if (p.rfc) {
+        const moral = this.form.tipo_persona === 'moral';
+        if (!(moral ? RFC_MORAL : RFC_FISICA).test(p.rfc)) {
+          errores.rfc = moral
+            ? 'El RFC de una persona moral tiene 12 caracteres.'
+            : 'El RFC de una persona física tiene 13 caracteres.';
+        }
+      }
+      if (p.curp && !CURP.test(p.curp)) {
+        errores.curp = 'La CURP debe tener 18 caracteres con el formato correcto.';
+      }
+      if (p.correo && !/^\S+@\S+\.\S+$/.test(p.correo)) {
+        errores.correo = 'Escribe un correo válido.';
+      }
+
+      this.errores = errores;
+      return Object.keys(errores).length === 0;
+    },
+
+    async guardar() {
+      this.errorForm = '';
+      if (!this.validar()) return;
+
+      this.guardando = true;
+      const payload = aPayload(this.form);
+      const { error } = this.editandoId
+        ? await supabase.from('arrendatarios').update(payload).eq('id', this.editandoId)
+        : await supabase.from('arrendatarios').insert(payload);
+      this.guardando = false;
+
+      if (error) {
+        console.error(error);
+        this.errorForm = mensajeError(error);
+        return;
+      }
+
+      const eraNuevo = !this.editandoId;
+      this.cerrar();
+      await this.cargar(true);
+      this.avisar(eraNuevo ? 'Arrendatario agregado' : 'Cambios guardados');
+    },
+
+    async alternarActivo() {
+      const a = this.lista.find((x) => x.id === this.editandoId);
+      if (!a) return;
+
+      const estabaActivo = a.activo;
+      if (estabaActivo && a.contratosActivos > 0) {
+        this.errorForm = 'Tiene un contrato activo. Termínalo antes de archivarlo.';
+        return;
+      }
+
+      this.guardando = true;
+      const { error } = await supabase
+        .from('arrendatarios')
+        .update({ activo: !estabaActivo })
+        .eq('id', a.id);
+      this.guardando = false;
+
+      if (error) {
+        console.error(error);
+        this.errorForm = 'No se pudo actualizar. Intenta de nuevo.';
+        return;
+      }
+
+      this.cerrar();
+      await this.cargar(true);
+      this.avisar(estabaActivo ? 'Arrendatario archivado' : 'Arrendatario reactivado');
+    },
+
+    avisar(mensaje) {
+      this.aviso = mensaje;
+      clearTimeout(this._avisoTimer);
+      this._avisoTimer = setTimeout(() => { this.aviso = ''; }, 3000);
+    },
+  }));
+}

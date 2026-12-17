@@ -1,0 +1,170 @@
+@import "tailwindcss";
+
+/* Tailwind debe escanear también las vistas que se cargan aparte (src/vistas/*.html) */
+@source "./vistas";
+
+[x-cloak] {
+  display: none !important;
+}
+
+@layer components {
+  /* ---------- Login / base ---------- */
+  .card {
+    @apply rounded-2xl bg-neutral-900 p-6 shadow-2xl shadow-black/30 ring-1 ring-white/10 sm:p-8;
+  }
+  .label {
+    @apply mb-1.5 block text-sm font-medium text-neutral-300;
+  }
+  .input {
+    @apply block w-full rounded-lg border-0 bg-neutral-800 px-3.5 py-2.5 text-base text-white ring-1 ring-inset ring-white/15 placeholder:text-neutral-500 focus:outline-none focus:ring-2 focus:ring-white;
+    color-scheme: dark;
+  }
+  .input[aria-invalid="true"] {
+    @apply ring-2 ring-white;
+  }
+  .btn-primary {
+    @apply inline-flex w-full items-center justify-center gap-2 rounded-lg bg-white px-4 py-2.5 text-sm font-semibold text-neutral-900 shadow-sm transition hover:bg-neutral-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-neutral-900 disabled:cursor-not-allowed disabled:opacity-40;
+  }
+  .btn-secondary {
+    @apply inline-flex w-full items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-neutral-300 ring-1 ring-inset ring-white/15 transition hover:bg-white/5 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-white;
+  }
+  .icon-btn {
+    @apply rounded-lg p-2 text-neutral-300 transition hover:bg-white/5 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-white;
+  }
+
+  /* ---------- Navegación y home ---------- */
+  .nav-link {
+    @apply flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-neutral-400 transition hover:bg-white/5 hover:text-white;
+  }
+  .nav-link-active {
+    @apply bg-white/10 text-white hover:bg-white/10;
+  }
+  .tile {
+    @apply flex flex-col gap-4 rounded-2xl bg-neutral-900 p-5 ring-1 ring-white/10 transition hover:bg-neutral-900/60 hover:ring-white/25 focus:outline-none focus-visible:ring-2 focus-visible:ring-white;
+  }
+  .tile-icon {
+    @apply flex h-10 w-10 items-center justify-center rounded-lg bg-white/10 text-white;
+  }
+
+  /* ---------- Listados ---------- */
+  .panel {
+    @apply overflow-hidden rounded-2xl bg-neutral-900 ring-1 ring-white/10;
+  }
+  .list-row {
+    @apply flex w-full items-center gap-3 px-4 py-3.5 text-left transition hover:bg-white/5 focus:outline-none focus-visible:bg-white/5;
+  }
+  .badge {
+    @apply inline-flex items-center rounded-full bg-white/10 px-2 py-0.5 text-xs font-medium text-neutral-300;
+  }
+  .badge-muted {
+    @apply bg-transparent text-neutral-500 ring-1 ring-inset ring-white/10;
+  }
+  .toast {
+    @apply fixed bottom-4 left-1/2 z-50 -translate-x-1/2 rounded-lg bg-white px-4 py-2 text-sm font-medium text-neutral-900 shadow-lg;
+  }
+
+  /* ---------- Formularios ---------- */
+  .seg-group {
+    @apply flex gap-1 rounded-lg bg-neutral-800 p-1;
+  }
+  .seg {
+    @apply flex-1 rounded-md px-3 py-2 text-sm font-medium text-neutral-400 transition hover:text-white;
+  }
+  .seg-active {
+    @apply bg-white text-neutral-900 hover:text-neutral-900;
+  }
+  .section-title {
+    @apply text-xs font-semibold uppercase tracking-wider text-neutral-500;
+  }
+  .field-hint {
+    @apply mt-1 text-xs text-neutral-500;
+  }
+  .field-error {
+    @apply mt-1 text-xs font-medium text-white;
+  }
+  .form-section {
+    @apply space-y-4;
+  }
+  .form-grid {
+    @apply grid gap-4 sm:grid-cols-2;
+  }
+  .col-full {
+    @apply sm:col-span-2;
+  }
+  .form-error {
+    @apply mb-3 rounded-lg border-l-4 border-white bg-white/5 px-3 py-2 text-sm text-neutral-200;
+  }
+
+  /* Etiquetas: obligatorio (*) u opcional */
+  .label.req::after {
+    content: " *";
+    @apply text-white;
+  }
+  .label.opt::after {
+    content: " · Opcional";
+    @apply text-xs font-normal text-neutral-500;
+  }
+
+  /* ---------- Diálogo: hoja inferior en móvil, centrado en pantallas grandes ---------- */
+  .modal {
+    @apply fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4;
+  }
+  .modal-fondo {
+    @apply absolute inset-0 bg-black/70;
+  }
+  .modal-panel {
+    @apply relative flex max-h-[92dvh] w-full flex-col rounded-t-2xl bg-neutral-900 shadow-2xl ring-1 ring-white/10 sm:max-w-2xl sm:rounded-2xl;
+  }
+  .modal-header {
+    @apply flex items-center justify-between gap-3 border-b border-white/10 px-5 py-4 sm:px-6;
+  }
+  .modal-body {
+    @apply flex-1 space-y-8 overflow-y-auto px-5 py-6 sm:px-6;
+  }
+  .modal-footer {
+    @apply border-t border-white/10 px-5 py-4 sm:px-6;
+    padding-bottom: max(1rem, env(safe-area-inset-bottom));
+  }
+  .acciones-form {
+    @apply flex flex-col-reverse gap-3 sm:flex-row sm:items-center;
+  }
+  .acciones-form-der {
+    @apply flex flex-col-reverse gap-3 sm:ml-auto sm:flex-row;
+  }
+  .acciones-form .btn-primary,
+  .acciones-form .btn-secondary {
+    @apply sm:w-auto;
+  }
+
+  /* Selección de propietarios (copropiedad) */
+  .check {
+    @apply h-4 w-4 shrink-0 accent-white;
+  }
+  .dueno-row {
+    @apply flex items-center justify-between gap-3 rounded-lg px-3 py-2.5 ring-1 ring-inset ring-white/10;
+  }
+  .dueno-check {
+    @apply flex min-w-0 flex-1 cursor-pointer items-center gap-3 text-sm text-white;
+  }
+  .dueno-pct {
+    @apply w-32 shrink-0;
+  }
+
+  /* Menú desplegable propio (combobox), para no depender del datalist nativo */
+  .combo-lista {
+    @apply absolute z-10 mt-1 max-h-48 w-full overflow-y-auto rounded-lg bg-neutral-800 py-1 shadow-xl ring-1 ring-white/10;
+  }
+    .combo-opcion {
+    @apply cursor-pointer px-3.5 py-2 text-sm text-white hover:bg-white/10;
+  }
+
+  /* Encabezado de cada nivel dentro del listado de unidades */
+  .nivel-header {
+    @apply bg-white/5 px-4 py-2 text-xs font-semibold uppercase tracking-wider text-neutral-400;
+  }
+}
+
+/* Bloquea el scroll de la página mientras un diálogo está abierto */
+body.modal-abierto {
+  overflow: hidden;
+}
