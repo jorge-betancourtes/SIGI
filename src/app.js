@@ -6,7 +6,9 @@ import registrarPropiedades from "./modulos/propiedades.js";
 import registrarPropietarios from './modulos/propietarios.js';
 import registrarUnidades from './modulos/unidades.js';
 import registrarContratos from './modulos/contratos.js';
-
+import registrarPagos from './modulos/pagos.js';
+import registrarMantenimientos from './modulos/mantenimientos.js';
+import registrarReportes from './modulos/reportes.js';
 const LOGIN = "/";
 
 // Cada pantalla vive en src/vistas/<id>.html y se carga solo cuando se visita
@@ -38,7 +40,7 @@ const ITEMS = [
   { id: "arrendatarios", titulo: "Arrendatarios", icono: ICONOS.arrendatarios },
   { id: "contratos", titulo: "Contratos", icono: ICONOS.contratos },
   { id: "pagos", titulo: "Pagos", icono: ICONOS.pagos },
-  { id: "servicios", titulo: "Servicios", icono: ICONOS.servicios },
+
   {
     id: "mantenimientos",
     titulo: "Mantenimientos",
@@ -67,12 +69,7 @@ const ACCIONES = [
     titulo: "Agregar una propiedad",
     descripcion: "Da de alta un inmueble y sus unidades rentables.",
   },
-  {
-    vista: "servicios",
-    icono: ICONOS.servicios,
-    titulo: "Revisar servicios",
-    descripcion: "Recibos de luz, agua y demás por unidad o propiedad.",
-  },
+  
   {
     vista: "mantenimientos",
     icono: ICONOS.mantenimientos,
@@ -164,6 +161,8 @@ registrarPropiedades(Alpine);
 registrarPropietarios(Alpine);
 registrarUnidades(Alpine);
 registrarContratos(Alpine);
-
+registrarPagos(Alpine);
+registrarMantenimientos(Alpine);
+registrarReportes(Alpine);
 window.Alpine = Alpine;
 Alpine.start();

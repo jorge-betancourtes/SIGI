@@ -1,0 +1,386 @@
+import { supabase } from '../supabase.js';
+import {
+  limpiar, normalizar, aNumero, crearMensajeError, conAviso,
+  aISO, hoyISO, sumarDias, finDePeriodo, formatoFecha, formatoMoneda, montoEnLetras,
+} from '../utils.js';
+
+const METODOS = ['Efectivo', 'Transferencia', 'Depósito', 'Cheque', 'Otro'];
+
+const FRECUENCIAS = {
+  diario: 'Diario',
+  semanal: 'Semanal',
+  quincenal: 'Quincenal',
+  mensual: 'Mensual',
+};
+
+const vacio = () => ({
+  contrato_id: '',
+  fecha_pago: hoyISO(),
+  monto: '',
+  periodo_inicio: '',
+  periodo_fin: '',
+  metodo_pago: 'Efectivo',
+  notas: '',
+});
+
+
+const ahoraTexto = () =>
+  new Date().toLocaleString('es-MX', { dateStyle: 'long', timeStyle: 'short' });
+
+const mensajeError = crearMensajeError({
+  23514: 'Algún dato no cumple el formato esperado. Revisa el monto y las fechas del periodo.',
+  23503: 'El contrato de este pago ya no existe. Recarga la página e inténtalo de nuevo.',
+});
+
+export default function registrarPagos(Alpine) {
+  Alpine.data('pagos', () => ({
+    lista: [],
+    contratosActivos: [],
+    vista: 'pendientes', // 'pendientes' | 'pagos'
+    _vistaInicial: false,
+    metodos: METODOS,
+
+    cargando: true,
+    errorCarga: '',
+    busqueda: '',
+    filtroMes: hoyISO().slice(0, 7), // 'YYYY-MM'; vacío = todos
+
+    modal: false,
+    form: vacio(),
+    errores: {},
+    errorForm: '',
+    guardando: false,
+
+    recibo: null,
+    propietariosRecibo: [],
+    qrSvg: '',
+    impresoEn: '',
+    verificarHost: window.location.host,
+    confirmandoEliminar: false,
+    puedeConfirmar: false, // se habilita un momento después de pedir la confirmación
+    _timerConfirmar: null,
+
+    ...conAviso(),
+
+    init() {
+      const bloquear = () => document.body.classList.toggle('modal-abierto', this.modal || !!this.recibo);
+      this.$watch('modal', bloquear);
+      this.$watch('recibo', bloquear);
+      this.cargar();
+    },
+
+    destroy() {
+      document.body.classList.remove('modal-abierto');
+    },
+
+    async cargar(silencioso = false) {
+      if (!silencioso) this.cargando = true;
+      this.errorCarga = '';
+
+      let consulta = supabase
+        .from('pagos')
+        .select(`
+          id, contrato_id, fecha_pago, monto, periodo_inicio, periodo_fin, metodo_pago, notas,
+          recibos(folio, fecha_emision, codigo),
+          contratos(frecuencia_pago, unidades(identificador, nivel, propiedad_id, propiedades(nombre)), arrendatarios(nombre))
+        `)
+        .order('fecha_pago', { ascending: false })
+        .order('id', { ascending: false })
+        .limit(500);
+
+      if (this.filtroMes) {
+        const [y, m] = this.filtroMes.split('-').map(Number);
+        consulta = consulta
+          .gte('fecha_pago', `${this.filtroMes}-01`)
+          .lt('fecha_pago', aISO(new Date(y, m, 1)));
+      }
+
+      const [pagos, contratos, cobranza] = await Promise.all([
+        consulta,
+        supabase
+          .from('contratos')
+          .select(`
+            id, monto_renta, frecuencia_pago, fecha_inicio,
+            unidades(identificador, nivel, propiedades(nombre)),
+            arrendatarios(nombre)
+          `)
+          .eq('estado', 'activo'),
+        supabase.from('v_cobranza').select('contrato_id, cubierto_hasta, dias_atraso'),
+      ]);
+      this.cargando = false;
+
+      const error = pagos.error ?? contratos.error ?? cobranza.error;
+      if (error) {
+        console.error(error);
+        this.errorCarga = 'No se pudo cargar la lista.';
+        return;
+      }
+
+      this.lista = pagos.data.map((p) => {
+        const r = Array.isArray(p.recibos) ? p.recibos[0] : p.recibos;
+        const u = p.contratos?.unidades;
+        return {
+          ...p,
+          folio: r?.folio ?? '—',
+          fechaEmision: r?.fecha_emision ?? null,
+          codigo: r?.codigo ?? '',
+          propiedadId: u?.propiedad_id ?? null,
+          propiedadNombre: u?.propiedades?.nombre ?? '—',
+          unidadTexto: u ? `${u.identificador} · ${u.nivel || 'Sin nivel'}` : '—',
+          arrendatarioNombre: p.contratos?.arrendatarios?.nombre ?? '—',
+          frecuencia: p.contratos?.frecuencia_pago ?? '',
+        };
+      });
+
+      const cob = new Map(cobranza.data.map((c) => [c.contrato_id, c]));
+      this.contratosActivos = contratos.data
+        .map((c) => {
+          const propiedad = c.unidades?.propiedades?.nombre ?? '—';
+          const unidad = c.unidades ? `${c.unidades.identificador} · ${c.unidades.nivel || 'Sin nivel'}` : '—';
+          const arrendatario = c.arrendatarios?.nombre ?? '—';
+          const v = cob.get(c.id);
+          return {
+            ...c,
+            arrendatarioNombre: arrendatario,
+            ubicacion: `${propiedad} · ${unidad}`,
+            etiqueta: `${arrendatario} — ${propiedad} · ${unidad}`,
+            cubierto_hasta: v?.cubierto_hasta ?? sumarDias(c.fecha_inicio, -1),
+            dias_atraso: Number(v?.dias_atraso ?? 0),
+          };
+        })
+        .sort((a, b) => a.etiqueta.localeCompare(b.etiqueta, 'es'));
+
+      // La primera vez abre en "Por cobrar" si hay algo pendiente
+      if (!this._vistaInicial) {
+        this._vistaInicial = true;
+        this.vista = this.pendientes.length ? 'pendientes' : 'pagos';
+      }
+    },
+
+    get filtrados() {
+      const q = normalizar(this.busqueda).trim();
+      if (!q) return this.lista;
+      return this.lista.filter((p) =>
+        normalizar([p.arrendatarioNombre, p.propiedadNombre, p.unidadTexto, p.folio].join(' ')).includes(q));
+    },
+
+    get total() {
+      return this.filtrados.reduce((s, p) => s + Number(p.monto), 0);
+    },
+
+    get resumen() {
+      if (this.cargando) return '';
+      if (this.vista === 'pendientes') {
+        const n = this.pendientes.length;
+        return n === 0 ? 'Todo al corriente' : n === 1 ? '1 renta por cobrar' : `${n} rentas por cobrar`;
+      }
+      const n = this.filtrados.length;
+      return `${n === 1 ? '1 pago' : `${n} pagos`} · ${formatoMoneda(this.total)}`;
+    },
+
+    get pendientesFiltrados() {
+      const q = normalizar(this.busqueda).trim();
+      if (!q) return this.pendientes;
+      return this.pendientes.filter((c) => normalizar(c.etiqueta).includes(q));
+    },
+
+    // Contratos activos que ya tienen días de atraso, los más atrasados primero
+    get pendientes() {
+      return this.contratosActivos
+        .filter((c) => c.dias_atraso > 0)
+        .sort((a, b) => b.dias_atraso - a.dias_atraso);
+    },
+
+    get contratoForm() {
+      return this.contratosActivos.find((c) => String(c.id) === this.form.contrato_id) ?? null;
+    },
+
+    // El periodo que se está capturando empieza antes de lo que ya está pagado
+    get traslape() {
+      const c = this.contratoForm;
+      return !!(c && this.form.periodo_inicio && this.form.periodo_inicio <= c.cubierto_hasta
+        && c.cubierto_hasta >= c.fecha_inicio);
+    },
+
+    frecuenciaEtiqueta: (v) => FRECUENCIAS[v] ?? v,
+    diasTexto: (n) => (n === 1 ? '1 día' : `${n} días`),
+    moneda: formatoMoneda,
+    fecha: (iso) => formatoFecha(iso),
+    fechaLarga: (iso) => formatoFecha(iso, { day: 'numeric', month: 'long', year: 'numeric' }),
+    letras: montoEnLetras,
+
+    periodoTexto(p) {
+      return p.periodo_inicio === p.periodo_fin
+        ? formatoFecha(p.periodo_inicio)
+        : `${formatoFecha(p.periodo_inicio)} – ${formatoFecha(p.periodo_fin)}`;
+    },
+
+    // ---------- Registrar pago ----------
+
+    nuevo(contrato = null) {
+      this.form = vacio();
+      this.errores = {};
+      this.errorForm = '';
+      if (contrato) {
+        this.form.contrato_id = String(contrato.id);
+        this.contratoElegido();
+      }
+      this.modal = true;
+    },
+
+    cerrar() {
+      this.modal = false;
+    },
+
+    // Al elegir el contrato propone monto y periodo (el siguiente al último pagado)
+    contratoElegido() {
+      const c = this.contratoForm;
+      if (!c) return;
+      this.form.monto = String(c.monto_renta);
+      this.form.periodo_inicio = sumarDias(c.cubierto_hasta, 1);
+      this.periodoInicioCambio();
+    },
+
+    periodoInicioCambio() {
+      const c = this.contratoForm;
+      if (!c || !this.form.periodo_inicio) return;
+      this.form.periodo_fin = finDePeriodo(this.form.periodo_inicio, c.frecuencia_pago);
+    },
+
+    validar() {
+      const f = this.form;
+      const errores = {};
+
+      if (!f.contrato_id) errores.contrato_id = 'Elige el contrato.';
+      if (!f.fecha_pago) errores.fecha_pago = 'Escribe la fecha del pago.';
+
+      const monto = limpiar(f.monto);
+      if (!(monto !== null && Number.isFinite(aNumero(monto)) && aNumero(monto) > 0)) {
+        errores.monto = 'Escribe un monto mayor a 0.';
+      }
+
+      if (!f.periodo_inicio) errores.periodo_inicio = 'Escribe el inicio del periodo.';
+      if (!f.periodo_fin) errores.periodo_fin = 'Escribe el fin del periodo.';
+      else if (f.periodo_inicio && f.periodo_fin < f.periodo_inicio) {
+        errores.periodo_fin = 'El fin no puede ser anterior al inicio.';
+      }
+
+      this.errores = errores;
+      return Object.keys(errores).length === 0;
+    },
+
+    async guardar() {
+      this.errorForm = '';
+      if (!this.validar()) {
+        this.$nextTick(() => this.$root.querySelector('[aria-invalid="true"]')?.focus());
+        return;
+      }
+
+      const payload = {
+        contrato_id: Number(this.form.contrato_id),
+        fecha_pago: this.form.fecha_pago,
+        monto: aNumero(this.form.monto),
+        periodo_inicio: this.form.periodo_inicio,
+        periodo_fin: this.form.periodo_fin,
+        metodo_pago: limpiar(this.form.metodo_pago),
+        notas: limpiar(this.form.notas),
+      };
+
+      this.guardando = true;
+      // El recibo (con su folio) lo crea la base de datos con un trigger
+      const { data, error } = await supabase.from('pagos').insert(payload).select('id').single();
+      this.guardando = false;
+
+      if (error) {
+        console.error(error);
+        this.errorForm = mensajeError(error);
+        return;
+      }
+
+      this.cerrar();
+      // Si el pago cae fuera del mes filtrado, cambia el filtro a ese mes para poder abrir su recibo
+      if (this.filtroMes && !payload.fecha_pago.startsWith(this.filtroMes)) this.filtroMes = payload.fecha_pago.slice(0, 7);
+      await this.cargar(true);
+      const nuevo = this.lista.find((p) => p.id === data.id);
+      if (nuevo) this.abrirRecibo(nuevo);
+      this.avisar('Pago registrado');
+    },
+
+    // ---------- Recibo ----------
+
+    async abrirRecibo(p) {
+      this.recibo = p;
+      this.cancelarEliminar();
+      this.propietariosRecibo = [];
+      this.prepararVerificacion(p);
+
+      if (p.propiedadId === null) return;
+      const { data } = await supabase
+        .from('propiedad_propietarios')
+        .select('propietarios(nombre)')
+        .eq('propiedad_id', p.propiedadId);
+      if (this.recibo?.id === p.id) {
+        this.propietariosRecibo = (data ?? []).map((r) => r.propietarios?.nombre).filter(Boolean);
+      }
+    },
+
+    cerrarRecibo() {
+      this.recibo = null;
+    },
+
+    // QR que lleva a la página pública de verificación (folio + código de control)
+    async prepararVerificacion(p) {
+      this.qrSvg = '';
+      this.impresoEn = ahoraTexto();
+      if (!p.codigo) return;
+
+      const url = `${window.location.origin}/verificar.html?f=${encodeURIComponent(p.folio)}&c=${encodeURIComponent(p.codigo)}`;
+      const { default: QRCode } = await import('qrcode');
+      const svg = await QRCode.toString(url, { type: 'svg', margin: 0, errorCorrectionLevel: 'M' });
+      if (this.recibo?.id === p.id) this.qrSvg = svg;
+    },
+
+    async imprimir() {
+      this.impresoEn = ahoraTexto(); // cada impresión queda con su fecha y hora
+      await this.$nextTick();
+      window.print();
+    },
+
+    // Paso 1: muestra el aviso. El botón de confirmar se habilita hasta 1.2 s después,
+    // para que un doble clic accidental no elimine el pago.
+    pedirEliminar() {
+      this.confirmandoEliminar = true;
+      this.puedeConfirmar = false;
+      clearTimeout(this._timerConfirmar);
+      this._timerConfirmar = setTimeout(() => { this.puedeConfirmar = true; }, 1200);
+    },
+
+    cancelarEliminar() {
+      clearTimeout(this._timerConfirmar);
+      this.confirmandoEliminar = false;
+      this.puedeConfirmar = false;
+    },
+
+    // Paso 2: elimina de verdad
+    async eliminar() {
+      if (!this.confirmandoEliminar || !this.puedeConfirmar || this.guardando) return;
+
+      this.guardando = true;
+      // El recibo se elimina en cascada junto con el pago
+      const { error } = await supabase.from('pagos').delete().eq('id', this.recibo.id);
+      this.guardando = false;
+
+      if (error) {
+        console.error(error);
+        this.cancelarEliminar();
+        this.avisar('No se pudo eliminar el pago.');
+        return;
+      }
+
+      this.cancelarEliminar();
+      this.cerrarRecibo();
+      await this.cargar(true);
+      this.avisar('Pago eliminado');
+    },
+  }));
+}

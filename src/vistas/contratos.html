@@ -149,6 +149,13 @@
               <p class="field-hint" x-show="!errores.fecha_fin">Vacío si es indefinido.</p>
             </div>
 
+            <div class="col-full">
+              <label for="con-pagado" class="label opt">Pagado hasta</label>
+              <input id="con-pagado" type="date" class="input" x-model="form.pagado_hasta" :aria-invalid="!!errores.pagado_hasta" />
+              <p class="field-error" x-show="errores.pagado_hasta" x-cloak x-text="errores.pagado_hasta"></p>
+              <p class="field-hint" x-show="!errores.pagado_hasta">Si el contrato ya venía en curso, escribe la última fecha que ya está pagada (por ejemplo, el último día del periodo que ya cubrió). Así no aparece como atrasado y no hace falta capturar los pagos anteriores.</p>
+            </div>
+
             <div>
               <label for="con-monto" class="label req">Renta</label>
               <input id="con-monto" type="number" inputmode="decimal" min="0" step="0.01" class="input"

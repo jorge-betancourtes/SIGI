@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#262626" />
+    <meta name="robots" content="noindex" />
+    <title>Verificar recibo · Sistema Integral de Gestión Inmobiliaria</title>
+  </head>
+  <body class="bg-neutral-800 text-white antialiased">
+    <main class="flex min-h-dvh items-center justify-center bg-neutral-800 px-4 py-8">
+      <div class="w-full max-w-sm" x-data="verificar">
+
+        <div class="mb-8 text-center">
+          <div class="mx-auto mb-5 flex h-12 w-12 items-center justify-center rounded-xl bg-white text-neutral-900">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 3l8 3v6c0 4.5-3.2 8-8 9-4.8-1-8-4.5-8-9V6l8-3zM8.5 12l2.5 2.5 4.5-5" />
+            </svg>
+          </div>
+          <h1 class="text-balance text-xl font-semibold leading-snug tracking-tight text-white sm:text-2xl">
+            Verificar recibo
+          </h1>
+          <p class="mt-2 text-sm text-neutral-400">Sistema Integral de Gestión Inmobiliaria</p>
+        </div>
+
+        <form class="card space-y-5" @submit.prevent="verificar()" novalidate autocomplete="off">
+          <div>
+            <label for="ver-folio" class="label">Folio</label>
+            <input id="ver-folio" class="input font-mono uppercase" x-model="folio" placeholder="R-000001" />
+          </div>
+          <div>
+            <label for="ver-codigo" class="label">Código de control</label>
+            <input id="ver-codigo" class="input font-mono uppercase" x-model="codigo" placeholder="XXXX-XXXX-XXXX-XXXX" />
+          </div>
+
+          <p x-show="error" x-cloak x-text="error" role="alert"
+             class="rounded-lg border-l-4 border-white bg-white/5 px-3 py-2 text-sm text-neutral-200"></p>
+
+          <button type="submit" class="btn-primary" :disabled="cargando">
+            <span x-text="cargando ? 'Verificando…' : 'Verificar'"></span>
+          </button>
+        </form>
+
+        <!-- Resultado -->
+        <div x-show="resultado" x-cloak class="mt-4" role="status">
+
+          <div x-show="resultado?.estado === 'valido'" class="card space-y-4">
+            <p class="flex items-center gap-2 font-semibold text-white">
+              <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7" /></svg>
+              Recibo auténtico
+            </p>
+            <dl class="space-y-2 text-sm">
+              <div class="flex justify-between gap-4"><dt class="text-neutral-400">Folio</dt><dd class="font-mono" x-text="resultado?.folio"></dd></div>
+              <div class="flex justify-between gap-4"><dt class="text-neutral-400">Monto</dt><dd class="font-semibold" x-text="moneda(resultado?.monto)"></dd></div>
+              <div class="flex justify-between gap-4"><dt class="text-neutral-400">Fecha de pago</dt><dd class="text-right" x-text="fecha(resultado?.fecha_pago)"></dd></div>
+              <div class="flex justify-between gap-4"><dt class="text-neutral-400">Periodo</dt>
+                <dd class="text-right"><span x-text="fecha(resultado?.periodo_inicio)"></span> al <span x-text="fecha(resultado?.periodo_fin)"></span></dd></div>
+              <div class="flex justify-between gap-4"><dt class="text-neutral-400">Arrendatario</dt><dd class="text-right" x-text="resultado?.arrendatario"></dd></div>
+              <div class="flex justify-between gap-4"><dt class="text-neutral-400">Inmueble</dt><dd class="text-right" x-text="resultado?.propiedad + ' · ' + resultado?.unidad"></dd></div>
+            </dl>
+            <p class="text-xs text-neutral-400">Compara estos datos con el recibo en papel. Si no coinciden, el papel fue alterado.</p>
+          </div>
+
+          <div x-show="resultado?.estado === 'alterado'" class="card space-y-2">
+            <p class="font-semibold text-white">Recibo con datos modificados</p>
+            <p class="text-sm text-neutral-400">El código corresponde a este folio, pero los datos del pago cambiaron después de emitirlo. No lo aceptes como válido y consulta con el administrador.</p>
+          </div>
+
+          <div x-show="resultado?.estado === 'invalido'" class="card space-y-2">
+            <p class="font-semibold text-white">No se pudo verificar</p>
+            <p class="text-sm text-neutral-400">El folio y el código no coinciden con ningún recibo emitido (o el pago fue cancelado). Revisa que estén bien escritos; si es así, el recibo no es válido.</p>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <script type="module" src="/src/verificacion.js"></script>
+  </body>
+</html>

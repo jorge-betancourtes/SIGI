@@ -1,4 +1,5 @@
 import { supabase } from "../supabase.js";
+import { limpiar, normalizar, aNumero, crearMensajeError, conAviso } from "../utils.js";
 
 const COLUMNAS = [
   "id",
@@ -38,19 +39,6 @@ const vacio = () => ({
   numero_contrato_agua: "",
 });
 
-const limpiar = (v) => {
-  const s = String(v ?? "").trim();
-  return s === "" ? null : s;
-};
-
-const normalizar = (s) =>
-  String(s ?? "")
-    .normalize("NFD")
-    .replace(/\p{Diacritic}/gu, "")
-    .toLowerCase();
-
-const aNumero = (v) => Number(String(v).trim().replace(",", "."));
-
 // Agrupa por nivel: "PB" siempre primero, luego numérico ascendente, y al final los niveles con texto o sin nivel
 function nivelClave(nivelOriginal) {
   const crudo = String(nivelOriginal ?? "").trim();
@@ -63,16 +51,11 @@ function nivelClave(nivelOriginal) {
   return { orden: 9998, texto: crudo };
 }
 
-function mensajeError(error) {
-  if (error.code === "23505")
-    return "Ya existe una unidad con ese identificador en esta propiedad.";
-  if (error.code === "23514")
-    return "Algún dato no cumple el formato esperado. Revisa la superficie y la renta de referencia.";
-  if (error.code === "23503")
-    return "No se puede eliminar: esta unidad tiene contratos registrados (activos o pasados). Solo se puede eliminar una unidad que nunca tuvo contratos.";
-  return "No se pudo guardar. Intenta de nuevo.";
-}
-
+const mensajeError = crearMensajeError({
+  23505: "Ya existe una unidad con ese identificador en esta propiedad.",
+  23514: "Algún dato no cumple el formato esperado. Revisa la superficie y la renta de referencia.",
+  23503: "No se puede eliminar: esta unidad tiene contratos registrados (activos o pasados). Solo se puede eliminar una unidad que nunca tuvo contratos.",
+});
 export default function registrarUnidades(Alpine) {
   Alpine.data("unidades", () => ({
     propiedades: [],
@@ -94,8 +77,7 @@ export default function registrarUnidades(Alpine) {
     guardando: false,
     confirmandoEliminar: false,
 
-    aviso: "",
-    _avisoTimer: null,
+    ...conAviso(),
 
     async init() {
       this.$watch("modal", (abierto) => {
@@ -374,12 +356,6 @@ export default function registrarUnidades(Alpine) {
       this.avisar("Unidad eliminada");
     },
 
-    avisar(mensaje) {
-      this.aviso = mensaje;
-      clearTimeout(this._avisoTimer);
-      this._avisoTimer = setTimeout(() => {
-        this.aviso = "";
-      }, 3000);
-    },
+    
   }));
 }

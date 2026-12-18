@@ -1,0 +1,261 @@
+<section x-data="mantenimientos">
+
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h2 class="text-2xl font-semibold tracking-tight sm:text-3xl">Mantenimientos</h2>
+      <p class="mt-1 text-sm text-neutral-400" x-text="resumen"></p>
+    </div>
+    <button type="button" class="btn-primary sm:w-auto" @click="nuevo()">
+      <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+        <path d="M12 5v14M5 12h14" />
+      </svg>
+      Registrar mantenimiento
+    </button>
+  </div>
+
+  <!-- Estado -->
+  <div class="seg-group mt-6" role="tablist" aria-label="Estado">
+    <button type="button" role="tab" class="seg" :class="vista === 'abiertos' && 'seg-active'"
+            :aria-selected="vista === 'abiertos'" @click="vista = 'abiertos'">
+      Abiertos
+      <span class="ml-1 text-xs opacity-70" x-show="!cargando" x-text="abiertos"></span>
+    </button>
+    <button type="button" role="tab" class="seg" :class="vista === 'hechos' && 'seg-active'"
+            :aria-selected="vista === 'hechos'" @click="vista = 'hechos'">Hechos</button>
+    <button type="button" role="tab" class="seg" :class="vista === 'todos' && 'seg-active'"
+            :aria-selected="vista === 'todos'" @click="vista = 'todos'">Todos</button>
+  </div>
+
+  <!-- Filtros -->
+  <div class="mt-4 space-y-3">
+    <input type="search" class="input" x-model="busqueda" autocomplete="off"
+           placeholder="Buscar descripción, unidad o proveedor" aria-label="Buscar mantenimientos" />
+    <div class="grid grid-cols-2 gap-3">
+      <select class="input min-w-0" x-model="filtroPropiedad" aria-label="Filtrar por propiedad">
+        <option value="">Propiedad</option>
+        <template x-for="p in propiedades" :key="p.id">
+          <option :value="String(p.id)" x-text="p.nombre"></option>
+        </template>
+      </select>
+      <select class="input min-w-0" x-model="filtroCategoria" aria-label="Filtrar por categoría">
+        <option value="">Categoría</option>
+        <template x-for="c in categorias" :key="c.valor">
+          <option :value="c.valor" x-text="c.etiqueta"></option>
+        </template>
+      </select>
+    </div>
+  </div>
+
+  <div class="panel mt-4">
+    <p x-show="cargando" class="p-6 text-center text-sm text-neutral-400">Cargando…</p>
+
+    <div x-show="errorCarga" x-cloak class="p-6 text-center">
+      <p class="text-sm text-neutral-300" x-text="errorCarga"></p>
+      <button type="button" class="btn-secondary mt-3 sm:w-auto" @click="cargar()">Reintentar</button>
+    </div>
+
+    <p x-show="!cargando && !errorCarga && filtrados.length === 0" x-cloak
+       class="p-6 text-center text-sm text-neutral-400"
+       x-text="lista.length === 0 ? 'Aún no hay mantenimientos registrados.' : (vista === 'abiertos' && !busqueda && !filtroPropiedad && !filtroCategoria ? 'No hay trabajos abiertos.' : 'Sin resultados.')"></p>
+
+    <ul x-show="!cargando && !errorCarga" class="divide-y divide-white/10">
+      <template x-for="m in filtrados" :key="m.id">
+        <li>
+          <button type="button" class="list-row" @click="editar(m)">
+            <span class="min-w-0 flex-1">
+              <span class="line-clamp-2 font-medium" x-text="m.descripcion"></span>
+              <span class="block truncate text-sm text-neutral-400">
+                <span x-text="m.propiedadNombre"></span> · <span x-text="m.ubicacion"></span>
+              </span>
+              <span class="block truncate text-xs text-neutral-500">
+                <span x-text="m.categoriaEtiqueta"></span> · <span x-text="fecha(m.fecha)"></span>
+                <template x-if="m.proveedor"><span> · <span x-text="m.proveedor"></span></span></template>
+              </span>
+            </span>
+            <span class="flex shrink-0 flex-col items-end gap-1.5">
+              <span class="badge" x-text="m.costo === null ? 'Sin costo' : moneda(m.costo)"></span>
+              <span x-show="m.estado !== 'hecho'" class="text-xs font-medium text-white" x-text="estadoEtiqueta(m.estado)"></span>
+            </span>
+          </button>
+        </li>
+      </template>
+    </ul>
+  </div>
+
+  <!-- Aviso -->
+  <div x-show="aviso" x-cloak x-transition.opacity role="status" x-text="aviso" class="toast"></div>
+
+  <!-- Formulario -->
+  <div x-show="modal" x-cloak class="modal"
+       role="dialog" aria-modal="true" aria-labelledby="man-titulo"
+       @keydown.escape.window="cerrar()">
+    <div class="modal-fondo" @click="cerrar()"></div>
+
+    <form class="modal-panel" @submit.prevent="guardar()" novalidate autocomplete="off">
+
+      <div class="modal-header">
+        <h3 id="man-titulo" class="text-lg font-semibold" x-text="editandoId ? 'Editar mantenimiento' : 'Registrar mantenimiento'"></h3>
+        <button type="button" class="icon-btn -mr-2" @click="cerrar()" aria-label="Cerrar">
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <path d="M6 6l12 12M18 6L6 18" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="modal-body">
+
+        <p class="text-sm text-neutral-400">Los campos marcados con <span class="font-semibold text-white">*</span> son obligatorios; el resto es opcional.</p>
+
+        <section class="form-section">
+          <h4 class="section-title">¿Dónde fue?</h4>
+          <div class="form-grid">
+            <div class="col-full">
+              <label for="man-propiedad" class="label req">Propiedad</label>
+              <select id="man-propiedad" class="input" x-model="form.propiedad_id"
+                      @change="ubicacionCambio({ limpiarUnidad: true })" :aria-invalid="!!errores.propiedad_id">
+                <option value="">Selecciona…</option>
+                <template x-for="p in propiedadesActivas" :key="p.id">
+                  <option :value="String(p.id)" x-text="p.nombre"></option>
+                </template>
+              </select>
+              <p class="field-error" x-show="errores.propiedad_id" x-cloak x-text="errores.propiedad_id"></p>
+            </div>
+
+            <div class="col-full">
+              <div class="seg-group" role="group" aria-label="Alcance">
+                <button type="button" :class="form.ambito === 'unidad' ? 'seg seg-active' : 'seg'"
+                        @click="form.ambito = 'unidad'; ubicacionCambio()">Una unidad</button>
+                <button type="button" :class="form.ambito === 'propiedad' ? 'seg seg-active' : 'seg'"
+                        @click="form.ambito = 'propiedad'; form.unidad_id = ''; ubicacionCambio()">Todo el edificio</button>
+              </div>
+            </div>
+
+            <div class="col-full" x-show="form.ambito === 'unidad'">
+              <label for="man-unidad" class="label req">Unidad</label>
+              <select id="man-unidad" class="input" x-model="form.unidad_id"
+                      @change="ubicacionCambio()" :aria-invalid="!!errores.unidad_id">
+                <option value="" x-text="!form.propiedad_id ? 'Primero elige la propiedad' : (unidadesDePropiedad.length ? 'Selecciona…' : 'Esta propiedad no tiene unidades')"></option>
+                <template x-for="u in unidadesDePropiedad" :key="u.id">
+                  <option :value="String(u.id)" x-text="u.identificador + ' · ' + (u.nivel || 'Sin nivel')"></option>
+                </template>
+              </select>
+              <p class="field-error" x-show="errores.unidad_id" x-cloak x-text="errores.unidad_id"></p>
+            </div>
+            <p x-show="form.ambito === 'propiedad'" x-cloak class="field-hint col-full">Para trabajos de áreas comunes: azotea, fachada, bomba de agua, escaleras…</p>
+          </div>
+        </section>
+
+        <section class="form-section">
+          <h4 class="section-title">Trabajo</h4>
+          <div class="form-grid">
+            <div class="col-full">
+              <label for="man-categoria" class="label req">Categoría</label>
+              <select id="man-categoria" class="input" x-model="form.categoria" :aria-invalid="!!errores.categoria">
+                <option value="">Selecciona…</option>
+                <template x-for="c in categorias" :key="c.valor">
+                  <option :value="c.valor" x-text="c.etiqueta"></option>
+                </template>
+              </select>
+              <p class="field-error" x-show="errores.categoria" x-cloak x-text="errores.categoria"></p>
+            </div>
+
+            <div class="col-full">
+              <label for="man-descripcion" class="label req">Descripción</label>
+              <textarea id="man-descripcion" rows="2" class="input" x-model="form.descripcion"
+                        placeholder="Ej. Cambio de llave del lavabo" :aria-invalid="!!errores.descripcion"></textarea>
+              <p class="field-error" x-show="errores.descripcion" x-cloak x-text="errores.descripcion"></p>
+            </div>
+
+            <div class="min-w-0">
+              <label for="man-fecha" class="label req">Fecha</label>
+              <input id="man-fecha" type="date" class="input" x-model="form.fecha" :aria-invalid="!!errores.fecha" />
+              <p class="field-error" x-show="errores.fecha" x-cloak x-text="errores.fecha"></p>
+            </div>
+
+            <div class="min-w-0">
+              <label for="man-estado" class="label req">Estado</label>
+              <select id="man-estado" class="input" x-model="form.estado">
+                <template x-for="e in estados" :key="e.valor">
+                  <option :value="e.valor" x-text="e.etiqueta"></option>
+                </template>
+              </select>
+            </div>
+          </div>
+        </section>
+
+        <section class="form-section">
+          <h4 class="section-title">Costo</h4>
+          <div class="form-grid">
+            <div>
+              <label for="man-costo" class="label opt">Costo</label>
+              <input id="man-costo" type="number" inputmode="decimal" min="0" step="0.01" class="input"
+                     x-model="form.costo" :aria-invalid="!!errores.costo" />
+              <p class="field-error" x-show="errores.costo" x-cloak x-text="errores.costo"></p>
+            </div>
+
+            <div>
+              <label for="man-proveedor" class="label opt">Quién lo hizo</label>
+              <input id="man-proveedor" type="text" class="input" x-model="form.proveedor" placeholder="Plomero, empresa…" />
+            </div>
+
+            <div class="col-full">
+              <label for="man-pagador" class="label opt">Quién pagó</label>
+              <select id="man-pagador" class="input" x-model="form.pagador">
+                <option value="">Sin especificar</option>
+                <template x-for="g in gruposPagador" :key="g.titulo">
+                  <optgroup :label="g.titulo">
+                    <template x-for="o in g.opciones" :key="o.valor">
+                      <option :value="o.valor" x-text="o.nombre"></option>
+                    </template>
+                  </optgroup>
+                </template>
+              </select>
+              <p class="field-hint">Propietarios de la propiedad y, si es una unidad, su arrendatario actual.</p>
+            </div>
+
+            <div class="col-full">
+              <label for="man-notas" class="label opt">Notas</label>
+              <textarea id="man-notas" rows="2" class="input" x-model="form.notas"></textarea>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <div class="modal-footer">
+        <p x-show="errorForm" x-cloak role="alert" x-text="errorForm" class="form-error"></p>
+
+        <!-- Acciones normales -->
+        <div x-show="!confirmandoEliminar" class="acciones-form">
+          <button type="button" class="btn-secondary sm:w-auto" x-show="editandoId" x-cloak @click="pedirEliminar()">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 002 2h6a2 2 0 002-2l1-12M9 7V4h6v3" />
+            </svg>
+            Eliminar
+          </button>
+          <span x-show="!editandoId"></span>
+          <div class="acciones-form-der">
+            <button type="button" class="btn-secondary" @click="cerrar()">Cancelar</button>
+            <button type="submit" class="btn-primary" :disabled="guardando">
+              <span x-text="guardando ? 'Guardando…' : 'Guardar'"></span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Confirmación para eliminar -->
+        <div x-show="confirmandoEliminar" x-cloak role="alertdialog" aria-live="assertive" class="space-y-3">
+          <p class="text-sm text-neutral-300">
+            ¿Eliminar este registro de mantenimiento? <span class="font-semibold text-white">No se puede deshacer.</span>
+          </p>
+          <div class="grid grid-cols-2 gap-3 sm:flex sm:justify-end">
+            <button type="button" class="btn-primary sm:w-auto" @click="cancelarEliminar()">No, conservar</button>
+            <button type="button" class="btn-secondary sm:w-auto" :disabled="!puedeConfirmar || guardando" @click="eliminar()"
+                    :class="!puedeConfirmar && 'opacity-40'">
+              <span x-text="guardando ? 'Eliminando…' : 'Sí, eliminar'"></span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </form>
+  </div>
+
+</section>

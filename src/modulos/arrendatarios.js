@@ -1,4 +1,5 @@
 import { supabase } from '../supabase.js';
+import { limpiar, normalizar, crearMensajeError, conAviso } from '../utils.js';
 
 const COLUMNAS = [
   'id', 'tipo_persona', 'nombre', 'rfc', 'curp', 'representante_legal',
@@ -24,14 +25,6 @@ const vacio = () => ({
   notas: '',
 });
 
-const limpiar = (v) => {
-  const s = String(v ?? '').trim();
-  return s === '' ? null : s;
-};
-
-const normalizar = (s) =>
-  String(s ?? '').normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
-
 // Registro de la base -> valores del formulario (null -> '')
 function aForm(a) {
   const f = vacio();
@@ -55,11 +48,10 @@ function aPayload(f) {
   return p;
 }
 
-function mensajeError(error) {
-  if (error.code === '23505') return 'Ya existe un arrendatario con ese RFC.';
-  if (error.code === '23514') return 'Algún dato no cumple el formato esperado. Revisa el RFC y la CURP.';
-  return 'No se pudo guardar. Intenta de nuevo.';
-}
+const mensajeError = crearMensajeError({
+  23505: 'Ya existe un arrendatario con ese RFC.',
+  23514: 'Algún dato no cumple el formato esperado. Revisa el RFC y la CURP.',
+});
 
 export default function registrarArrendatarios(Alpine) {
   Alpine.data('arrendatarios', () => ({
@@ -76,9 +68,7 @@ export default function registrarArrendatarios(Alpine) {
     errorForm: '',
     guardando: false,
 
-    aviso: '',
-    _avisoTimer: null,
-
+    ...conAviso(),
     init() {
       this.$watch('modal', (abierto) => {
         document.body.classList.toggle('modal-abierto', abierto);
@@ -240,10 +230,6 @@ export default function registrarArrendatarios(Alpine) {
       this.avisar(estabaActivo ? 'Arrendatario archivado' : 'Arrendatario reactivado');
     },
 
-    avisar(mensaje) {
-      this.aviso = mensaje;
-      clearTimeout(this._avisoTimer);
-      this._avisoTimer = setTimeout(() => { this.aviso = ''; }, 3000);
-    },
+    
   }));
 }

@@ -1,4 +1,5 @@
 import { supabase } from "../supabase.js";
+import { limpiar, normalizar, aNumero, crearMensajeError, conAviso } from "../utils.js";
 
 const COLUMNAS = [
   "id",
@@ -67,28 +68,13 @@ const vacio = () => ({
   avaluo: "",
 });
 
-const limpiar = (v) => {
-  const s = String(v ?? "").trim();
-  return s === "" ? null : s;
-};
-
-const normalizar = (s) =>
-  String(s ?? "")
-    .normalize("NFD")
-    .replace(/\p{Diacritic}/gu, "")
-    .toLowerCase();
-
-const aNumero = (v) => Number(String(v).trim().replace(",", "."));
 const pctATexto = (v) =>
   v === null || v === undefined ? "" : String(Number(v));
 
-function mensajeError(error) {
-  if (error.code === "23514")
-    return "Algún dato no cumple el formato esperado. Revisa el código postal, los niveles y los porcentajes.";
-  if (error.code === "23503")
-    return "Alguno de los propietarios ya no existe. Recarga la página e inténtalo de nuevo.";
-  return "No se pudo guardar. Intenta de nuevo.";
-}
+const mensajeError = crearMensajeError({
+  23514: "Algún dato no cumple el formato esperado. Revisa el código postal, los niveles y los porcentajes.",
+  23503: "Alguno de los propietarios ya no existe. Recarga la página e inténtalo de nuevo.",
+});
 
 export default function registrarPropiedades(Alpine) {
   Alpine.data("propiedades", () => ({
@@ -116,8 +102,7 @@ export default function registrarPropiedades(Alpine) {
     // Menú de colonias (reemplaza al datalist nativo, que el navegador pinta en blanco)
     coloniaAbierta: false,
 
-    aviso: "",
-    _avisoTimer: null,
+    ...conAviso(),
 
     init() {
       this.$watch("modal", (abierto) => {
@@ -587,12 +572,6 @@ export default function registrarPropiedades(Alpine) {
       );
     },
 
-    avisar(mensaje) {
-      this.aviso = mensaje;
-      clearTimeout(this._avisoTimer);
-      this._avisoTimer = setTimeout(() => {
-        this.aviso = "";
-      }, 3000);
-    },
+    
   }));
 }

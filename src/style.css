@@ -168,3 +168,84 @@
 body.modal-abierto {
   overflow: hidden;
 }
+
+/* Impresión */
+@page {
+  margin: 14mm;
+}
+@page reporte {
+  margin: 0;
+}
+@media print {
+  html,
+  body {
+    background: #fff !important;
+  }
+
+  /* Recibo: solo se imprime el recibo que está en pantalla (el reporte tiene su propio modo) */
+  body:where(:not(:has(.reporte-imprimible))) * {
+    visibility: hidden;
+  }
+  .recibo-papel,
+  .recibo-papel * {
+    visibility: visible;
+  }
+  .recibo-papel {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    box-shadow: none;
+  }
+
+  /* Reporte: página limpia en blanco y negro, sin encabezado/pie del navegador (margen 0 + relleno propio) */
+  .reporte-imprimible {
+    page: reporte;
+    padding: 14mm;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .reporte-imprimible * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  body:has(.reporte-imprimible) aside,
+  body:has(.reporte-imprimible) header,
+  body:has(.reporte-imprimible) .no-imprimir {
+    display: none !important;
+  }
+  body:has(.reporte-imprimible) main {
+    padding: 0 !important;
+  }
+  .reporte-imprimible,
+  .reporte-imprimible * {
+    color: #111 !important;
+    background: transparent !important;
+    border-color: #bbb !important;
+    box-shadow: none !important;
+    --tw-ring-shadow: 0 0 #0000 !important;
+    --tw-ring-color: transparent !important;
+  }
+  .reporte-imprimible .panel {
+    border: 1px solid #bbb;
+    break-inside: avoid;
+  }
+  .reporte-imprimible .barra-ing {
+    background: #171717 !important;
+  }
+  .reporte-imprimible .barra-gas {
+    background: #9ca3af !important;
+  }
+}
+
+/* Recibo: conserva los fondos de seguridad al imprimir y ajusta el QR */
+.recibo-papel,
+.recibo-papel * {
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+.recibo-qr svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}

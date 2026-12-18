@@ -10,6 +10,7 @@ export default defineConfig({
         app: "app.html",
         recuperar: 'recuperar.html',
         restablecer: 'restablecer.html',
+        verificar: 'verificar.html',
       },
     },
   },

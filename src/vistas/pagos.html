@@ -1,0 +1,418 @@
+<section x-data="pagos">
+
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h2 class="text-2xl font-semibold tracking-tight sm:text-3xl">Pagos</h2>
+      <p class="mt-1 text-sm text-neutral-400" x-text="resumen"></p>
+    </div>
+    <button type="button" class="btn-primary sm:w-auto" @click="nuevo()">
+      <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+        <path d="M12 5v14M5 12h14" />
+      </svg>
+      Registrar pago
+    </button>
+  </div>
+
+  <!-- Vista: por cobrar / pagos registrados -->
+  <div class="seg-group mt-6" role="tablist" aria-label="Vista">
+    <button type="button" role="tab" class="seg" :class="vista === 'pendientes' && 'seg-active'"
+            :aria-selected="vista === 'pendientes'" @click="vista = 'pendientes'">
+      Por cobrar
+      <span class="ml-1 text-xs opacity-70" x-show="!cargando" x-text="pendientes.length"></span>
+    </button>
+    <button type="button" role="tab" class="seg" :class="vista === 'pagos' && 'seg-active'"
+            :aria-selected="vista === 'pagos'" @click="vista = 'pagos'">
+      Pagos
+    </button>
+  </div>
+
+  <div class="mt-4 flex flex-col gap-3 sm:flex-row">
+    <input type="search" class="input min-w-0 sm:flex-1" x-model="busqueda" autocomplete="off"
+           :placeholder="vista === 'pendientes' ? 'Buscar nombre, propiedad o unidad' : 'Buscar nombre, unidad o folio'"
+           aria-label="Buscar" />
+    <div x-show="vista === 'pagos'" x-cloak class="flex gap-2">
+      <input type="month" class="input min-w-0 flex-1 sm:w-44 sm:flex-none" x-model="filtroMes" @change="cargar()" aria-label="Filtrar por mes" />
+      <button type="button" class="btn-secondary w-auto shrink-0 px-4" x-show="filtroMes" x-cloak
+              @click="filtroMes = ''; cargar()">Todos</button>
+    </div>
+  </div>
+
+  <div class="panel mt-4">
+    <p x-show="cargando" class="p-6 text-center text-sm text-neutral-400">Cargando…</p>
+
+    <div x-show="errorCarga" x-cloak class="p-6 text-center">
+      <p class="text-sm text-neutral-300" x-text="errorCarga"></p>
+      <button type="button" class="btn-secondary mt-3 sm:w-auto" @click="cargar()">Reintentar</button>
+    </div>
+
+    <!-- Por cobrar: toda la fila es el botón de cobrar -->
+    <template x-if="vista === 'pendientes' && !cargando && !errorCarga">
+      <div>
+        <p x-show="pendientesFiltrados.length === 0" class="p-6 text-center text-sm text-neutral-400"
+           x-text="pendientes.length === 0 ? 'Todo al corriente: no hay rentas por cobrar.' : 'Sin resultados.'"></p>
+        <ul class="divide-y divide-white/10">
+          <template x-for="c in pendientesFiltrados" :key="c.id">
+            <li>
+              <button type="button" class="list-row" @click="nuevo(c)">
+                <span class="min-w-0 flex-1">
+                  <span class="line-clamp-2 font-medium" x-text="c.arrendatarioNombre"></span>
+                  <span class="block truncate text-sm text-neutral-400" x-text="c.ubicacion"></span>
+                  <span class="block text-xs text-neutral-500">
+                    Pagado hasta <span x-text="fecha(c.cubierto_hasta)"></span>
+                  </span>
+                  <span class="block text-xs text-neutral-500">
+                    Renta <span x-text="moneda(c.monto_renta)"></span>
+                    <span x-text="frecuenciaEtiqueta(c.frecuencia_pago).toLowerCase()"></span>
+                  </span>
+                </span>
+                <span class="flex shrink-0 flex-col items-end gap-1.5">
+                  <span class="badge" x-text="diasTexto(c.dias_atraso)"></span>
+                  <span class="flex items-center gap-1 text-xs font-medium text-white">
+                    Cobrar
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+                  </span>
+                </span>
+              </button>
+            </li>
+          </template>
+        </ul>
+      </div>
+    </template>
+
+    <!-- Pagos registrados -->
+    <template x-if="vista === 'pagos' && !cargando && !errorCarga">
+      <div>
+        <p x-show="filtrados.length === 0" class="p-6 text-center text-sm text-neutral-400"
+           x-text="lista.length === 0 ? (filtroMes ? 'No hay pagos en este mes.' : 'Aún no hay pagos registrados.') : 'Sin resultados.'"></p>
+        <ul class="divide-y divide-white/10">
+          <template x-for="p in filtrados" :key="p.id">
+            <li>
+              <button type="button" class="list-row" @click="abrirRecibo(p)">
+                <span class="min-w-0 flex-1">
+                  <span class="line-clamp-2 font-medium" x-text="p.arrendatarioNombre"></span>
+                  <span class="block truncate text-sm text-neutral-400">
+                    <span x-text="p.propiedadNombre"></span> · <span x-text="p.unidadTexto"></span>
+                  </span>
+                  <span class="block text-xs text-neutral-500">
+                    Periodo <span x-text="periodoTexto(p)"></span>
+                  </span>
+                </span>
+                <span class="flex shrink-0 flex-col items-end gap-1">
+                  <span class="badge" x-text="moneda(p.monto)"></span>
+                  <span class="text-xs text-neutral-400" x-text="fecha(p.fecha_pago)"></span>
+                  <span class="font-mono text-[11px] text-neutral-500" x-text="p.folio"></span>
+                </span>
+              </button>
+            </li>
+          </template>
+        </ul>
+      </div>
+    </template>
+  </div>
+
+  <!-- Aviso -->
+  <div x-show="aviso" x-cloak x-transition.opacity role="status" x-text="aviso" class="toast"></div>
+
+  <!-- Formulario de pago -->
+  <div x-show="modal" x-cloak class="modal"
+       role="dialog" aria-modal="true" aria-labelledby="pag-titulo"
+       @keydown.escape.window="cerrar()">
+    <div class="modal-fondo" @click="cerrar()"></div>
+
+    <form class="modal-panel" @submit.prevent="guardar()" novalidate autocomplete="off">
+
+      <div class="modal-header">
+        <h3 id="pag-titulo" class="text-lg font-semibold">Registrar pago</h3>
+        <button type="button" class="icon-btn -mr-2" @click="cerrar()" aria-label="Cerrar">
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <path d="M6 6l12 12M18 6L6 18" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="modal-body">
+
+        <p class="text-sm text-neutral-400">Los campos marcados con <span class="font-semibold text-white">*</span> son obligatorios; el resto es opcional. Al guardar se genera el recibo.</p>
+
+        <section class="form-section">
+          <h4 class="section-title">Contrato</h4>
+          <div class="form-grid">
+            <div class="col-full">
+              <label for="pag-contrato" class="label req">Arrendatario y unidad</label>
+              <select id="pag-contrato" class="input" x-model="form.contrato_id" @change="contratoElegido()"
+                      :aria-invalid="!!errores.contrato_id">
+                <option value="">Selecciona…</option>
+                <template x-for="c in contratosActivos" :key="c.id">
+                  <option :value="String(c.id)" x-text="c.etiqueta"></option>
+                </template>
+              </select>
+              <p class="field-error" x-show="errores.contrato_id" x-cloak x-text="errores.contrato_id"></p>
+              <p class="field-hint" x-show="!errores.contrato_id && contratoForm" x-cloak>
+                <span x-text="moneda(contratoForm?.monto_renta) + ' · ' + frecuenciaEtiqueta(contratoForm?.frecuencia_pago)"></span>
+                · Pagado hasta <span x-text="fecha(contratoForm?.cubierto_hasta)"></span>
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <section class="form-section">
+          <h4 class="section-title">Periodo que cubre</h4>
+          <div class="form-grid">
+            <div class="col-full grid grid-cols-2 gap-3">
+            <div class="min-w-0">
+              <label for="pag-inicio" class="label req">Desde</label>
+              <input id="pag-inicio" type="date" class="input" x-model="form.periodo_inicio"
+                     @change="periodoInicioCambio()" :aria-invalid="!!errores.periodo_inicio" />
+              <p class="field-error" x-show="errores.periodo_inicio" x-cloak x-text="errores.periodo_inicio"></p>
+            </div>
+
+            <div class="min-w-0">
+              <label for="pag-fin" class="label req">Hasta</label>
+              <input id="pag-fin" type="date" class="input" x-model="form.periodo_fin" :aria-invalid="!!errores.periodo_fin" />
+              <p class="field-error" x-show="errores.periodo_fin" x-cloak x-text="errores.periodo_fin"></p>
+            </div>
+            </div>
+
+            <p x-show="traslape" x-cloak class="field-hint col-full">
+              Ojo: este periodo empieza antes de la fecha hasta la que ya está pagado. Verifica que no sea un pago repetido.
+            </p>
+          </div>
+        </section>
+
+        <section class="form-section">
+          <h4 class="section-title">Pago</h4>
+          <div class="form-grid">
+            <div>
+              <label for="pag-monto" class="label req">Monto</label>
+              <input id="pag-monto" type="number" inputmode="decimal" min="0" step="0.01" class="input"
+                     x-model="form.monto" :aria-invalid="!!errores.monto" />
+              <p class="field-error" x-show="errores.monto" x-cloak x-text="errores.monto"></p>
+            </div>
+
+            <div>
+              <label for="pag-fecha" class="label req">Fecha de pago</label>
+              <input id="pag-fecha" type="date" class="input" x-model="form.fecha_pago" :aria-invalid="!!errores.fecha_pago" />
+              <p class="field-error" x-show="errores.fecha_pago" x-cloak x-text="errores.fecha_pago"></p>
+            </div>
+
+            <div>
+              <label for="pag-metodo" class="label opt">Método de pago</label>
+              <select id="pag-metodo" class="input" x-model="form.metodo_pago">
+                <option value="">Sin especificar</option>
+                <template x-for="m in metodos" :key="m">
+                  <option :value="m" x-text="m"></option>
+                </template>
+              </select>
+            </div>
+
+            <div class="col-full">
+              <label for="pag-notas" class="label opt">Notas</label>
+              <textarea id="pag-notas" rows="2" class="input" x-model="form.notas"
+                        placeholder="Referencia de la transferencia, observaciones…"></textarea>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <div class="modal-footer">
+        <p x-show="errorForm" x-cloak role="alert" x-text="errorForm" class="form-error"></p>
+        <div class="acciones-form">
+          <span></span>
+          <div class="acciones-form-der">
+            <button type="button" class="btn-secondary" @click="cerrar()">Cancelar</button>
+            <button type="submit" class="btn-primary" :disabled="guardando">
+              <span x-text="guardando ? 'Guardando…' : 'Guardar y generar recibo'"></span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </form>
+  </div>
+
+  <!-- Recibo -->
+  <div x-show="recibo" x-cloak class="modal"
+       role="dialog" aria-modal="true" aria-labelledby="rec-titulo"
+       @keydown.escape.window="cerrarRecibo()">
+    <div class="modal-fondo" @click="cerrarRecibo()"></div>
+
+    <div class="modal-panel">
+      <div class="modal-header">
+        <h3 id="rec-titulo" class="text-lg font-semibold" x-text="'Recibo ' + (recibo?.folio ?? '')"></h3>
+        <button type="button" class="icon-btn -mr-2" @click="cerrarRecibo()" aria-label="Cerrar">
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <path d="M6 6l12 12M18 6L6 18" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="modal-body">
+        <template x-if="recibo">
+          <article class="recibo-papel relative overflow-hidden border-[5px] border-double border-neutral-700 bg-white text-neutral-900">
+
+            <!-- Fondo de seguridad: líneas onduladas finas y marca de agua con el folio -->
+            <svg class="pointer-events-none absolute inset-0 h-full w-full" aria-hidden="true">
+              <defs>
+                <pattern id="rec-guilloche" width="96" height="30" patternUnits="userSpaceOnUse">
+                  <path d="M0 15 Q12 0 24 15 T48 15 T72 15 T96 15" fill="none" stroke="#bdbdbd" stroke-width=".5" />
+                  <path d="M0 15 Q12 30 24 15 T48 15 T72 15 T96 15" fill="none" stroke="#d0d0d0" stroke-width=".5" />
+                  <path d="M0 15 Q24 -12 48 15 T96 15" fill="none" stroke="#e0e0e0" stroke-width=".5" />
+                  <path d="M0 15 Q24 42 48 15 T96 15" fill="none" stroke="#e6e6e6" stroke-width=".5" />
+                </pattern>
+                <pattern id="rec-marca" width="250" height="120" patternUnits="userSpaceOnUse" patternTransform="rotate(-24)">
+                  <text x="0" y="45" font-size="12" font-weight="700" letter-spacing="3" fill="#9a9a9a" fill-opacity=".3"
+                        x-text="'ORIGINAL · ' + recibo.folio"></text>
+                  <text x="125" y="105" font-size="12" font-weight="700" letter-spacing="3" fill="#9a9a9a" fill-opacity=".3"
+                        x-text="'ORIGINAL · ' + recibo.folio"></text>
+                </pattern>
+              </defs>
+              <rect width="100%" height="100%" fill="url(#rec-guilloche)" />
+              <rect width="100%" height="100%" fill="url(#rec-marca)" />
+            </svg>
+
+            <!-- Banda de rayas finas: se degrada y produce moiré al fotocopiar -->
+            <div class="relative h-2" style="background: repeating-linear-gradient(135deg, #171717 0 3px, #737373 3px 6px, #d4d4d4 6px 9px);"></div>
+
+            <div class="relative p-5 sm:p-7">
+
+              <!-- Microtexto: se ve como una línea continua y se destruye al copiar -->
+              <div class="select-none overflow-hidden whitespace-nowrap font-mono text-[4px] leading-none tracking-[0.2em] text-neutral-500"
+                   aria-hidden="true"
+                   x-text="(recibo.folio + ' ' + (recibo.codigo || '') + ' ').repeat(40)"></div>
+
+              <header class="mt-4 border-b border-neutral-400 pb-4">
+                <p class="text-[10px] font-semibold uppercase tracking-[0.25em] text-neutral-500">Sistema Integral de Gestión Inmobiliaria</p>
+                <div class="mt-3 flex items-end justify-between gap-3">
+                  <div>
+                    <p class="whitespace-nowrap text-[11px] uppercase tracking-wider text-neutral-500 sm:text-xs sm:tracking-widest">Recibo de renta</p>
+                    <p class="font-mono text-xl font-bold tracking-wider sm:text-2xl" x-text="recibo.folio"></p>
+                  </div>
+                  <div class="text-right">
+                    <p class="whitespace-nowrap text-[11px] uppercase tracking-wider text-neutral-500 sm:text-xs sm:tracking-widest">Bueno por</p>
+                    <p class="whitespace-nowrap text-base font-bold sm:text-2xl" x-text="'*** ' + moneda(recibo.monto) + ' ***'"></p>
+                  </div>
+                </div>
+              </header>
+
+              <p class="mt-5 text-sm leading-relaxed">
+                Recibí de <strong x-text="recibo.arrendatarioNombre"></strong> la cantidad de
+                <strong x-text="'*** ' + moneda(recibo.monto) + ' ' + letras(recibo.monto) + ' ***'"></strong>,
+                por concepto de renta de
+                <strong x-text="recibo.propiedadNombre + ' · ' + recibo.unidadTexto"></strong>,
+                correspondiente al periodo del
+                <strong x-text="fechaLarga(recibo.periodo_inicio)"></strong>
+                al <strong x-text="fechaLarga(recibo.periodo_fin)"></strong>.
+              </p>
+
+              <dl class="mt-5 grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
+                <div>
+                  <dt class="text-xs uppercase tracking-widest text-neutral-500">Fecha de pago</dt>
+                  <dd x-text="fechaLarga(recibo.fecha_pago)"></dd>
+                </div>
+                <div>
+                  <dt class="text-xs uppercase tracking-widest text-neutral-500">Método</dt>
+                  <dd x-text="recibo.metodo_pago || '—'"></dd>
+                </div>
+                <div class="col-span-2" x-show="recibo.notas">
+                  <dt class="text-xs uppercase tracking-widest text-neutral-500">Notas</dt>
+                  <dd class="whitespace-pre-line" x-text="recibo.notas"></dd>
+                </div>
+              </dl>
+
+              <!-- Firma y sello -->
+              <div class="mt-8 flex items-end justify-between gap-4">
+                <div class="w-3/5 text-center text-sm">
+                  <div class="h-10"></div>
+                  <div class="border-t border-neutral-500 pt-2">
+                    <p class="font-medium" x-text="propietariosRecibo.length ? propietariosRecibo.join(' y ') : 'Recibió'"></p>
+                    <p class="text-xs text-neutral-500">Firma de quien recibe</p>
+                  </div>
+                </div>
+
+                <svg viewBox="0 0 120 120" class="h-24 w-24 shrink-0" aria-hidden="true">
+                  <defs>
+                    <path id="rec-sello-arco" d="M60,60 m-45,0 a45,45 0 1,1 90,0 a45,45 0 1,1 -90,0" />
+                  </defs>
+                  <circle cx="60" cy="60" r="57" fill="none" stroke="#404040" stroke-width="2" />
+                  <circle cx="60" cy="60" r="31" fill="none" stroke="#404040" stroke-width="1" />
+                  <text font-size="7.4" font-weight="700" letter-spacing="1" fill="#404040">
+                    <textPath href="#rec-sello-arco">SISTEMA INTEGRAL DE GESTIÓN INMOBILIARIA ·</textPath>
+                  </text>
+                  <text x="60" y="52" text-anchor="middle" font-size="7" letter-spacing="2" fill="#525252">ORIGINAL</text>
+                  <text x="60" y="68" text-anchor="middle" font-size="14" font-weight="700" fill="#262626"
+                        x-text="recibo.folio.replace('R-', '')"></text>
+                  <text x="60" y="79" text-anchor="middle" font-size="5.5" letter-spacing="1.5" fill="#525252">FOLIO</text>
+                </svg>
+              </div>
+
+              <!-- Verificación -->
+              <div class="mt-6 flex items-center gap-4 border-t border-neutral-400 pt-4">
+                <div x-show="qrSvg" class="recibo-qr h-24 w-24 shrink-0" x-html="qrSvg"></div>
+                <div class="min-w-0 text-xs leading-relaxed text-neutral-600">
+                  <p class="uppercase tracking-widest text-neutral-500">Código de control</p>
+                  <p class="whitespace-nowrap font-mono text-base font-bold tracking-wider text-neutral-900 sm:text-lg sm:tracking-widest" x-text="recibo.codigo || '—'"></p>
+                  <p class="mt-1">
+                    Verifica que este recibo es auténtico escaneando el código QR o en
+                    <span class="font-medium" x-text="verificarHost + '/verificar.html'"></span>
+                    con el folio y el código de control.
+                  </p>
+                </div>
+              </div>
+
+              <p class="mt-4 text-center text-[11px] font-medium uppercase tracking-wider text-neutral-600">
+                Cualquier tachadura o enmendadura anula este recibo
+              </p>
+              <p class="mt-2 text-center text-[11px] font-semibold text-neutral-700">
+                Este documento es un recibo de pago de renta. No es un comprobante fiscal ni una factura (CFDI).
+              </p>
+              <p class="mt-2 text-center text-[11px] text-neutral-500">
+                Emitido el <span x-text="fechaLarga((recibo.fechaEmision ?? recibo.fecha_pago).slice(0, 10))"></span>
+                · Impreso el <span x-text="impresoEn"></span>
+              </p>
+
+              <div class="mt-3 select-none overflow-hidden whitespace-nowrap font-mono text-[4px] leading-none tracking-[0.2em] text-neutral-500"
+                   aria-hidden="true"
+                   x-text="(recibo.folio + ' ' + (recibo.codigo || '') + ' ').repeat(40)"></div>
+            </div>
+
+            <div class="relative h-2" style="background: repeating-linear-gradient(45deg, #171717 0 3px, #737373 3px 6px, #d4d4d4 6px 9px);"></div>
+          </article>
+        </template>
+      </div>
+
+      <div class="modal-footer">
+
+        <!-- Acciones normales -->
+        <div x-show="!confirmandoEliminar" class="flex flex-col gap-3 sm:flex-row sm:items-center">
+          <div class="grid grid-cols-2 gap-3 sm:order-2 sm:ml-auto">
+            <button type="button" class="btn-secondary sm:w-auto" @click="cerrarRecibo()">Cerrar</button>
+            <button type="button" class="btn-primary sm:w-auto" @click="imprimir()">Imprimir</button>
+          </div>
+          <button type="button" class="btn-secondary sm:order-1 sm:w-auto" @click="pedirEliminar()">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 002 2h6a2 2 0 002-2l1-12M9 7V4h6v3" />
+            </svg>
+            Eliminar pago
+          </button>
+        </div>
+
+        <!-- Confirmación: otro aviso, otros botones y en otra posición -->
+        <div x-show="confirmandoEliminar" x-cloak role="alertdialog" aria-live="assertive" class="space-y-3">
+          <p class="text-sm text-neutral-300">
+            ¿Eliminar este pago? También se borra el recibo
+            <span class="font-mono font-semibold text-white" x-text="recibo?.folio"></span>
+            y su código de verificación dejará de ser válido. <span class="font-semibold text-white">No se puede deshacer.</span>
+          </p>
+          <div class="grid grid-cols-2 gap-3 sm:flex sm:justify-end">
+            <button type="button" class="btn-primary sm:w-auto" @click="cancelarEliminar()">No, conservar</button>
+            <button type="button" class="btn-secondary sm:w-auto" :disabled="!puedeConfirmar || guardando" @click="eliminar()"
+                    :class="!puedeConfirmar && 'opacity-40'">
+              <span x-text="guardando ? 'Eliminando…' : 'Sí, eliminar'"></span>
+            </button>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+</section>

@@ -1,4 +1,5 @@
 import { supabase } from '../supabase.js';
+import { limpiar, normalizar, aNumero, crearMensajeError, conAviso } from '../utils.js';
 
 const FRECUENCIAS = [
   { valor: 'diario', etiqueta: 'Diario' },
@@ -27,8 +28,9 @@ const vacio = () => ({
   propiedad_id: '',
   unidad_id: '',
   arrendatario_id: '',
-  fecha_inicio: new Date().toISOString().slice(0, 10),
+  fecha_inicio: new Date().toLocaleDateString('en-CA'),
   fecha_fin: '',
+  pagado_hasta: '',
   monto_renta: '',
    frecuencia_pago: 'mensual',
   dia_corte_mensual: '',
@@ -36,22 +38,11 @@ const vacio = () => ({
   estado: 'activo',
 });
 
-const limpiar = (v) => {
-  const s = String(v ?? '').trim();
-  return s === '' ? null : s;
-};
-
-const normalizar = (s) =>
-  String(s ?? '').normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
-
-const aNumero = (v) => Number(String(v).trim().replace(',', '.'));
-
-function mensajeError(error) {
-  if (error.code === '23505') return 'Esa unidad ya tiene un contrato activo. Termínalo o cancélalo antes de crear uno nuevo.';
-  if (error.code === '23514') return 'Algún dato no cumple el formato esperado. Revisa las fechas y la renta.';
-  if (error.code === '23503') return 'No se puede eliminar: este contrato tiene pagos registrados.';
-  return 'No se pudo guardar. Intenta de nuevo.';
-}
+const mensajeError = crearMensajeError({
+  23505: 'Esa unidad ya tiene un contrato activo. Termínalo o cancélalo antes de crear uno nuevo.',
+  23514: 'Algún dato no cumple el formato esperado. Revisa las fechas y la renta.',
+  23503: 'No se puede eliminar: este contrato tiene pagos registrados.',
+});
 
 export default function registrarContratos(Alpine) {
   Alpine.data('contratos', () => ({
@@ -76,8 +67,7 @@ export default function registrarContratos(Alpine) {
     guardando: false,
     confirmandoEliminar: false,
 
-    aviso: '',
-    _avisoTimer: null,
+    ...conAviso(),
 
     init() {
       this.$watch('modal', (abierto) => {
@@ -101,7 +91,7 @@ export default function registrarContratos(Alpine) {
         supabase
           .from('contratos')
           .select(`
-            id, unidad_id, arrendatario_id, fecha_inicio, fecha_fin, monto_renta, frecuencia_pago,
+            id, unidad_id, arrendatario_id, fecha_inicio, fecha_fin, pagado_hasta, monto_renta, frecuencia_pago,
             dia_corte_mensual, dia_corte_semanal, estado, unidades(identificador, nivel, propiedad_id, propiedades(nombre)),
             arrendatarios(nombre)
           `)
@@ -202,6 +192,7 @@ export default function registrarContratos(Alpine) {
         arrendatario_id: String(c.arrendatario_id),
         fecha_inicio: c.fecha_inicio,
         fecha_fin: c.fecha_fin ?? '',
+        pagado_hasta: c.pagado_hasta ?? '',
         monto_renta: c.monto_renta,
                 frecuencia_pago: c.frecuencia_pago,
         dia_corte_mensual: c.dia_corte_mensual ?? '',
@@ -239,6 +230,9 @@ export default function registrarContratos(Alpine) {
       if (f.fecha_fin && f.fecha_inicio && f.fecha_fin < f.fecha_inicio) {
         errores.fecha_fin = 'La fecha de fin no puede ser anterior a la de inicio.';
       }
+      if (f.pagado_hasta && f.fecha_inicio && f.pagado_hasta < f.fecha_inicio) {
+        errores.pagado_hasta = 'No puede ser anterior a la fecha de inicio.';
+      }
 
       const monto = limpiar(f.monto_renta);
       if (!(monto !== null && Number.isFinite(aNumero(monto)) && aNumero(monto) > 0)) {
@@ -269,6 +263,7 @@ export default function registrarContratos(Alpine) {
         arrendatario_id: Number(this.form.arrendatario_id),
         fecha_inicio: this.form.fecha_inicio,
         fecha_fin: limpiar(this.form.fecha_fin),
+        pagado_hasta: limpiar(this.form.pagado_hasta),
         monto_renta: aNumero(this.form.monto_renta),
         frecuencia_pago: this.form.frecuencia_pago,
         dia_corte_mensual: this.form.frecuencia_pago === 'mensual' && limpiar(this.form.dia_corte_mensual) !== null
@@ -319,10 +314,6 @@ export default function registrarContratos(Alpine) {
       this.avisar('Contrato eliminado');
     },
 
-    avisar(mensaje) {
-      this.aviso = mensaje;
-      clearTimeout(this._avisoTimer);
-      this._avisoTimer = setTimeout(() => { this.aviso = ''; }, 3000);
-    },
+    
   }));
 }
