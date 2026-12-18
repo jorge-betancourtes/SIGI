@@ -9,6 +9,10 @@ import registrarContratos from './modulos/contratos.js';
 import registrarPagos from './modulos/pagos.js';
 import registrarMantenimientos from './modulos/mantenimientos.js';
 import registrarReportes from './modulos/reportes.js';
+import registrarBitacora from './modulos/bitacora.js';
+import { INFO } from "./info.js";
+import { cargarAvisos, DIAS_AVISO_VENCIMIENTO } from "./avisos.js";
+import { formatoFecha } from "./utils.js";
 const LOGIN = "/";
 
 // Cada pantalla vive en src/vistas/<id>.html y se carga solo cuando se visita
@@ -30,6 +34,8 @@ const ICONOS = {
   mantenimientos:
     "M14.7 6.3a4 4 0 00-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 005.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z",
   reportes: "M4 20V10M10 20V4M16 20v-8M22 20H2",
+  bitacora: "M12 7v5l3 2M3 12a9 9 0 109-9 9 9 0 00-6.4 2.6L3 8M3 3v5h5",
+  acerca: "M12 22a10 10 0 100-20 10 10 0 000 20zM12 16v-5M12 8h.01",
 };
 
 const ITEMS = [
@@ -47,51 +53,38 @@ const ITEMS = [
     icono: ICONOS.mantenimientos,
   },
   { id: "reportes", titulo: "Reportes", icono: ICONOS.reportes },
+  { id: "bitacora", titulo: "Bitácora", icono: ICONOS.bitacora },
+  { id: "acerca", titulo: "Acerca de", icono: ICONOS.acerca },
 ];
 
-// Opciones ficticias del home (después se conectan a sus pantallas reales)
-const ACCIONES = [
-  {
-    vista: "pagos",
-    icono: ICONOS.pagos,
-    titulo: "Registrar un pago",
-    descripcion: "Captura la renta de un arrendatario y genera su recibo.",
-  },
-  {
-    vista: "contratos",
-    icono: ICONOS.contratos,
-    titulo: "Crear un contrato",
-    descripcion: "Asigna una unidad a un arrendatario y define su renta.",
-  },
-  {
-    vista: "propiedades",
-    icono: ICONOS.propiedades,
-    titulo: "Agregar una propiedad",
-    descripcion: "Da de alta un inmueble y sus unidades rentables.",
-  },
-  
-  {
-    vista: "mantenimientos",
-    icono: ICONOS.mantenimientos,
-    titulo: "Registrar mantenimiento",
-    descripcion: "Anota reparaciones y su costo.",
-  },
-  {
-    vista: "reportes",
-    icono: ICONOS.reportes,
-    titulo: "Consultar reportes",
-    descripcion: "Ingresos, ocupación y pagos atrasados.",
-  },
-];
+// Preferencias del dispositivo (si el navegador bloquea localStorage, simplemente no se recuerdan)
+const leerPref = (clave) => {
+  try {
+    return localStorage.getItem(clave);
+  } catch {
+    return null;
+  }
+};
+const guardarPref = (clave, valor) => {
+  try {
+    localStorage.setItem(clave, valor);
+  } catch {
+    /* sin almacenamiento */
+  }
+};
 
 Alpine.data("shell", () => ({
   ready: false,
   sidebarOpen: false,
+  colapsado: leerPref("sigi-sidebar") === "1",
+  tema: document.documentElement.classList.contains("light") ? "claro" : "oscuro",
+  info: INFO,
+  avisos: null,
+  diasAviso: DIAS_AVISO_VENCIMIENTO,
   vista: "home",
   nombre: "",
   email: "",
   items: ITEMS,
-  acciones: ACCIONES,
   fecha: new Date().toLocaleDateString("es-MX", {
     weekday: "long",
     day: "numeric",
@@ -128,9 +121,11 @@ Alpine.data("shell", () => ({
   leerHash() {
     const id = window.location.hash.replace("#/", "");
     this.vista = ITEMS.some((item) => item.id === id) ? id : "home";
+    document.title = this.vista === "home" ? "SIGI" : `${this.actual().titulo} · SIGI`;
     this.sidebarOpen = false;
     window.scrollTo(0, 0);
     this.montar();
+    this.refrescarAvisos();
   },
 
   async montar() {
@@ -144,6 +139,58 @@ Alpine.data("shell", () => ({
 
   actual() {
     return ITEMS.find((item) => item.id === this.vista) ?? ITEMS[0];
+  },
+
+  // Rentas atrasadas y contratos por vencer: alimentan el inicio y los contadores del menú
+  async refrescarAvisos() {
+    const datos = await cargarAvisos();
+    if (datos) this.avisos = datos;
+  },
+
+  // Número que se muestra junto a cada opción del menú (0 = sin contador)
+  conteo(id) {
+    if (!this.avisos) return 0;
+    if (id === "pagos") return this.avisos.atrasadas.length;
+    if (id === "contratos") return this.avisos.porVencer.length;
+    if (id === "mantenimientos") return this.avisos.abiertos;
+    return 0;
+  },
+
+  saludo() {
+    const h = new Date().getHours();
+    return h < 12 ? "Buenos días" : h < 19 ? "Buenas tardes" : "Buenas noches";
+  },
+  compacto: (v) => Number(v).toLocaleString("es-MX", { notation: "compact", maximumFractionDigits: 1 }),
+  // El mes en curso va a medias, así que no se compara con flechas: solo se muestra el total del mes anterior
+  mesAnteriorTexto(previo) {
+    return previo ? `Mes anterior: ${this.moneda0(previo)}` : "Sin pagos el mes anterior";
+  },
+  moneda0: (v) =>
+    Number(v ?? 0).toLocaleString("es-MX", { style: "currency", currency: "MXN", maximumFractionDigits: 0 }),
+  fechaCorta: (iso) => formatoFecha(iso, { day: "numeric", month: "short" }),
+  diasTexto: (n) => (n === 1 ? "1 día" : `${n} días`),
+  vencimientoTexto(c) {
+    if (c.dias < 0) return `Venció hace ${this.diasTexto(-c.dias)}`;
+    if (c.dias === 0) return "Vence hoy";
+    if (c.dias === 1) return "Vence mañana";
+    return `Vence en ${c.dias} días`;
+  },
+
+  alternarSidebar() {
+    this.colapsado = !this.colapsado;
+    guardarPref("sigi-sidebar", this.colapsado ? "1" : "0");
+  },
+
+  fijarTema(tema) {
+    this.tema = tema;
+    document.documentElement.classList.toggle("light", tema === "claro");
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.content = tema === "claro" ? "#f5f5f5" : "#262626";
+    guardarPref("sigi-tema", tema);
+  },
+
+  alternarTema() {
+    this.fijarTema(this.tema === "claro" ? "oscuro" : "claro");
   },
 
   primerNombre() {
@@ -164,5 +211,6 @@ registrarContratos(Alpine);
 registrarPagos(Alpine);
 registrarMantenimientos(Alpine);
 registrarReportes(Alpine);
+registrarBitacora(Alpine);
 window.Alpine = Alpine;
 Alpine.start();

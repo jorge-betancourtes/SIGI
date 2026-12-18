@@ -4,7 +4,20 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#262626" />
-    <title>Sistema Integral de Gestión Inmobiliaria</title>
+    <meta name="application-name" content="SIGI" />
+    <meta name="apple-mobile-web-app-title" content="SIGI" />
+    <title>SIGI</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <!-- Aplica el tema guardado antes de pintar, para evitar el parpadeo -->
+    <script>
+      try {
+        if (localStorage.getItem("sigi-tema") === "claro") {
+          document.documentElement.classList.add("light");
+          document.querySelector('meta[name="theme-color"]').content = "#f5f5f5";
+        }
+      } catch (e) {}
+    </script>
   </head>
   <body class="bg-neutral-800 text-white antialiased">
     <div
@@ -23,16 +36,17 @@
         aria-hidden="true"
       ></div>
 
-      <!-- Sidebar -->
+      <!-- Sidebar: en escritorio se puede contraer a solo iconos -->
       <aside
-        class="fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-white/10 bg-neutral-900 transition-transform duration-200 lg:translate-x-0"
-        :class="sidebarOpen ? 'translate-x-0' : '-translate-x-full'"
+        class="fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-white/10 bg-neutral-900 transition-[transform,width] duration-200 lg:translate-x-0"
+        :class="[sidebarOpen ? 'translate-x-0' : '-translate-x-full', colapsado ? 'lg:w-[4.5rem]' : 'lg:w-64']"
       >
         <div
           class="flex h-16 shrink-0 items-center gap-3 border-b border-white/10 px-5"
+          :class="colapsado && 'lg:justify-center lg:px-0'"
         >
           <div
-            class="flex h-9 w-9 items-center justify-center rounded-lg bg-white text-neutral-900"
+            class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white text-neutral-900"
           >
             <svg
               xmlns="http://www.w3.org/2000/svg"
@@ -50,9 +64,10 @@
               />
             </svg>
           </div>
-          <span class="text-sm font-semibold tracking-tight"
-            >Panel de control</span
-          >
+          <div class="min-w-0" :class="colapsado && 'lg:hidden'">
+            <p class="text-base font-semibold leading-tight tracking-tight">SIGI</p>
+            <p class="truncate text-xs leading-tight text-neutral-400">Gestión inmobiliaria</p>
+          </div>
         </div>
 
         <nav
@@ -62,8 +77,10 @@
           <template x-for="item in items" :key="item.id">
             <a
               :href="'#/' + item.id"
-              :class="vista === item.id ? 'nav-link nav-link-active' : 'nav-link'"
+              :class="[vista === item.id ? 'nav-link nav-link-active' : 'nav-link', 'relative', colapsado && 'lg:justify-center lg:px-0']"
               :aria-current="vista === item.id ? 'page' : null"
+              :aria-label="item.titulo"
+              :title="colapsado ? item.titulo : null"
             >
               <svg
                 xmlns="http://www.w3.org/2000/svg"
@@ -78,25 +95,59 @@
               >
                 <path :d="item.icono" />
               </svg>
-              <span x-text="item.titulo"></span>
+              <span x-text="item.titulo" :class="colapsado && 'lg:hidden'"></span>
+              <!-- Contador de pendientes; contraído se muestra como un punto -->
+              <span
+                x-show="conteo(item.id) > 0"
+                x-cloak
+                class="badge ml-auto"
+                :class="colapsado && 'lg:hidden'"
+                x-text="conteo(item.id)"
+              ></span>
+              <span
+                x-show="conteo(item.id) > 0"
+                x-cloak
+                class="absolute right-2 top-2 hidden h-2 w-2 rounded-full bg-white"
+                :class="colapsado && 'lg:block'"
+                aria-hidden="true"
+              ></span>
             </a>
           </template>
         </nav>
 
-        <div class="border-t border-white/10 p-4">
-          <p class="truncate text-sm font-medium" x-text="nombre"></p>
-          <p class="mb-3 truncate text-xs text-neutral-400" x-text="email"></p>
-          <button type="button" class="btn-secondary" @click="cerrarSesion()">
-            Cerrar sesión
+        <div class="border-t border-white/10 p-4" :class="colapsado && 'lg:px-3'">
+          <div :class="colapsado && 'lg:hidden'">
+            <p class="truncate text-sm font-medium" x-text="nombre"></p>
+            <p class="mb-3 truncate text-xs text-neutral-400" x-text="email"></p>
+            <button type="button" class="btn-secondary" @click="cerrarSesion()">
+              Cerrar sesión
+            </button>
+          </div>
+          <!-- Contraído: solo el icono de salir -->
+          <button
+            type="button"
+            class="icon-btn mx-auto hidden"
+            :class="colapsado && 'lg:!flex'"
+            @click="cerrarSesion()"
+            aria-label="Cerrar sesión"
+            title="Cerrar sesión"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M15 4h3a2 2 0 012 2v12a2 2 0 01-2 2h-3M10 8l-4 4m0 0l4 4m-4-4h11" />
+            </svg>
           </button>
         </div>
       </aside>
 
       <!-- Contenido -->
-      <div class="lg:pl-64">
+      <div
+        class="transition-[padding] duration-200"
+        :class="colapsado ? 'lg:pl-[4.5rem]' : 'lg:pl-64'"
+      >
         <header
-          class="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-white/10 bg-neutral-800/90 px-4 backdrop-blur sm:px-6"
+          class="sticky top-0 z-20 flex h-16 items-center gap-2 border-b border-white/10 bg-neutral-800/90 px-4 backdrop-blur sm:px-6"
         >
+          <!-- Móvil: abre el menú -->
           <button
             type="button"
             class="icon-btn -ml-2 lg:hidden"
@@ -117,13 +168,54 @@
               <path d="M4 6h16M4 12h16M4 18h16" />
             </svg>
           </button>
-          <p class="truncate text-sm font-semibold tracking-tight sm:text-base">
-            Sistema Integral de Gestión Inmobiliaria
-          </p>
+
+          <!-- Escritorio: contrae o expande el menú -->
+          <button
+            type="button"
+            class="icon-btn -ml-2 hidden lg:inline-flex"
+            @click="alternarSidebar()"
+            :aria-label="colapsado ? 'Expandir menú' : 'Contraer menú'"
+            :title="colapsado ? 'Expandir menú' : 'Contraer menú'"
+            :aria-expanded="!colapsado"
+          >
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              class="h-5 w-5"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              stroke-width="1.75"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M4 5h16v14H4zM9 5v14" />
+            </svg>
+          </button>
+
+          <p class="min-w-0 flex-1 truncate text-sm font-semibold tracking-tight sm:text-base" x-text="actual().titulo"></p>
+
+          <!-- Tema claro / oscuro -->
+          <button
+            type="button"
+            class="icon-btn"
+            @click="alternarTema()"
+            :aria-label="tema === 'claro' ? 'Cambiar a modo oscuro' : 'Cambiar a modo claro'"
+            :title="tema === 'claro' ? 'Modo oscuro' : 'Modo claro'"
+          >
+            <!-- Luna (se ve en modo claro) -->
+            <svg x-show="tema === 'claro'" xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 12.8A9 9 0 1111.2 3 7 7 0 0021 12.8z" />
+            </svg>
+            <!-- Sol (se ve en modo oscuro) -->
+            <svg x-show="tema === 'oscuro'" xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 16a4 4 0 100-8 4 4 0 000 8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+            </svg>
+          </button>
         </header>
 
         <main
-          class="mx-auto w-full max-w-5xl px-4 py-8 sm:px-6 lg:py-10"
+          class="mx-auto w-full max-w-5xl px-4 py-8 sm:px-6 lg:py-10 xl:max-w-7xl 2xl:max-w-[100rem]"
           x-ref="vista"
         ></main>
       </div>

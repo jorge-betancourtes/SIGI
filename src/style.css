@@ -39,11 +39,8 @@
   .nav-link-active {
     @apply bg-white/10 text-white hover:bg-white/10;
   }
-  .tile {
-    @apply flex flex-col gap-4 rounded-2xl bg-neutral-900 p-5 ring-1 ring-white/10 transition hover:bg-neutral-900/60 hover:ring-white/25 focus:outline-none focus-visible:ring-2 focus-visible:ring-white;
-  }
   .tile-icon {
-    @apply flex h-10 w-10 items-center justify-center rounded-lg bg-white/10 text-white;
+    @apply flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-white/10 text-white transition group-hover:bg-white group-hover:text-neutral-900;
   }
 
   /* ---------- Listados ---------- */
@@ -162,6 +159,43 @@
   .nivel-header {
     @apply bg-white/5 px-4 py-2 text-xs font-semibold uppercase tracking-wider text-neutral-400;
   }
+}
+
+/* ---------- Tema claro ----------
+   Los componentes usan la escala "neutral" de Tailwind pensada para fondo oscuro.
+   En modo claro se invierte esa escala con variables: blanco pasa a ser el color de texto,
+   y neutral-900/800 pasan a ser tarjetas blancas y fondo gris claro. Así no hay que duplicar clases. */
+html.light {
+  --color-white: oklch(20.5% 0 0);
+  --color-neutral-200: oklch(26.9% 0 0);
+  --color-neutral-300: oklch(37.1% 0 0);
+  --color-neutral-400: oklch(43.9% 0 0);
+  --color-neutral-500: oklch(50% 0 0);
+  --color-neutral-600: oklch(70.8% 0 0);
+  --color-neutral-700: oklch(87% 0 0);
+  --color-neutral-800: oklch(96.5% 0 0);
+  --color-neutral-900: oklch(100% 0 0);
+  color-scheme: light;
+}
+html.light .input {
+  color-scheme: light;
+}
+html.light .card,
+html.light .modal-panel {
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.08);
+}
+
+/* El recibo es papel: conserva siempre sus colores originales, sin importar el tema */
+.recibo-papel {
+  --color-white: #fff;
+  --color-neutral-200: oklch(92.2% 0 0);
+  --color-neutral-300: oklch(87% 0 0);
+  --color-neutral-400: oklch(70.8% 0 0);
+  --color-neutral-500: oklch(55.6% 0 0);
+  --color-neutral-600: oklch(43.9% 0 0);
+  --color-neutral-700: oklch(37.1% 0 0);
+  --color-neutral-800: oklch(26.9% 0 0);
+  --color-neutral-900: oklch(20.5% 0 0);
 }
 
 /* Bloquea el scroll de la página mientras un diálogo está abierto */

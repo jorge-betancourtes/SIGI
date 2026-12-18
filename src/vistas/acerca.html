@@ -1,0 +1,74 @@
+<section>
+  <div class="flex items-center gap-4">
+    <div class="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-white text-neutral-900">
+      <svg xmlns="http://www.w3.org/2000/svg" class="h-7 w-7" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M3.75 21h16.5M4.5 3h15v18h-15V3zM9 7.5h1.5M13.5 7.5H15M9 12h1.5M13.5 12H15M10.5 21v-4.5h3V21" />
+      </svg>
+    </div>
+    <div class="min-w-0">
+      <h2 class="text-2xl font-semibold tracking-tight sm:text-3xl" x-text="info.nombre"></h2>
+      <p class="text-sm text-neutral-400" x-text="info.nombreCompleto"></p>
+    </div>
+    <span class="badge ml-auto shrink-0" x-text="'v' + info.version"></span>
+  </div>
+
+  <p class="mt-6 text-neutral-300">
+    SIGI sirve para llevar en un solo lugar la administración de tus inmuebles: quién es dueño de qué,
+    qué unidades hay y a quién están rentadas, cuánto se cobra, qué falta por cobrar y cuánto se gasta en mantenimiento.
+  </p>
+
+  <div class="mt-8 grid gap-4 lg:grid-cols-2">
+
+    <div class="panel p-5 lg:col-span-2">
+      <h3 class="section-title">Qué incluye</h3>
+      <dl class="mt-3 grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2 xl:grid-cols-3">
+        <div><dt class="font-medium">Propietarios y propiedades</dt><dd class="text-neutral-400">Dueños, porcentaje de copropiedad e inmuebles.</dd></div>
+        <div><dt class="font-medium">Unidades</dt><dd class="text-neutral-400">Departamentos, locales, bodegas o pisos completos, con su nivel y medidas.</dd></div>
+        <div><dt class="font-medium">Arrendatarios y contratos</dt><dd class="text-neutral-400">Inquilinos, renta y frecuencia de pago (diario, semanal, quincenal o mensual).</dd></div>
+        <div><dt class="font-medium">Pagos y recibos</dt><dd class="text-neutral-400">Cobranza, recibos con código de control y verificación en línea.</dd></div>
+        <div><dt class="font-medium">Mantenimientos</dt><dd class="text-neutral-400">Trabajos por unidad o edificio, con costo y quién pagó.</dd></div>
+        <div><dt class="font-medium">Reportes</dt><dd class="text-neutral-400">Ingresos, gastos, ocupación y cobranza; exporta a CSV o imprime.</dd></div>
+        <div><dt class="font-medium">Bitácora</dt><dd class="text-neutral-400">Quién creó, cambió o eliminó cada dato y cuándo. Solo lectura.</dd></div>
+      </dl>
+    </div>
+
+    <div class="panel p-5">
+      <h3 class="section-title">Apariencia</h3>
+      <p class="mt-2 text-sm text-neutral-400">Elige cómo quieres ver el sistema. Se recuerda en este dispositivo.</p>
+      <div class="seg-group mt-3 sm:max-w-xs" role="group" aria-label="Tema">
+        <button type="button" class="seg" :class="tema === 'oscuro' && 'seg-active'" :aria-pressed="tema === 'oscuro'" @click="fijarTema('oscuro')">Oscuro</button>
+        <button type="button" class="seg" :class="tema === 'claro' && 'seg-active'" :aria-pressed="tema === 'claro'" @click="fijarTema('claro')">Claro</button>
+      </div>
+    </div>
+
+    <div class="panel p-5">
+      <h3 class="section-title">Sobre los recibos</h3>
+      <p class="mt-2 text-sm text-neutral-400">
+        Cada recibo lleva un folio, un código de control y un código QR. Quien lo reciba puede comprobar en línea que es auténtico
+        y que no fue alterado. Es un recibo de pago de renta, no un comprobante fiscal (CFDI).
+      </p>
+    </div>
+
+    <div class="panel p-5">
+      <h3 class="section-title">Tu sesión</h3>
+      <dl class="mt-3 space-y-1 text-sm">
+        <div class="flex justify-between gap-4"><dt class="text-neutral-400">Nombre</dt><dd class="truncate text-right" x-text="nombre"></dd></div>
+        <div class="flex justify-between gap-4"><dt class="text-neutral-400">Correo</dt><dd class="truncate text-right" x-text="email"></dd></div>
+      </dl>
+    </div>
+
+    <div class="panel p-5">
+      <h3 class="section-title">Información técnica</h3>
+      <dl class="mt-3 space-y-1 text-sm">
+        <div class="flex justify-between gap-4"><dt class="text-neutral-400">Versión</dt><dd x-text="info.version"></dd></div>
+        <div class="flex justify-between gap-4"><dt class="text-neutral-400">Compilación</dt><dd x-text="info.compilacion"></dd></div>
+        <div class="flex justify-between gap-4"><dt class="text-neutral-400">Desarrollado por</dt><dd class="text-right" x-text="info.desarrollador"></dd></div>
+        <div class="flex justify-between gap-4" x-show="info.contacto"><dt class="text-neutral-400">Contacto</dt><dd class="text-right" x-text="info.contacto"></dd></div>
+      </dl>
+    </div>
+  </div>
+
+  <p class="mt-8 text-center text-xs text-neutral-500">
+    © <span x-text="new Date().getFullYear()"></span> <span x-text="info.nombre"></span> · Todos los derechos reservados
+  </p>
+</section>
