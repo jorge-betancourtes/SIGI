@@ -1,4 +1,5 @@
 import { supabase } from "../supabase.js";
+import { conTabla } from "../tabla.js";
 import { limpiar, normalizar, aNumero, crearMensajeError, conAviso } from "../utils.js";
 
 const COLUMNAS = [
@@ -79,6 +80,27 @@ export default function registrarUnidades(Alpine) {
 
     ...conAviso(),
 
+    ...conTabla({
+      columnas: [
+        { col: 'nivel', etiqueta: 'Nivel', valor: (u) => nivelClave(u.nivel).orden },
+        { col: 'unidad', etiqueta: 'Unidad', valor: (u) => u.identificador },
+        { col: 'tipo', etiqueta: 'Tipo', valor: (u) => TIPOS.find((t) => t.valor === u.tipo)?.etiqueta ?? u.tipo },
+        { col: 'superficie', etiqueta: 'Superficie', valor: (u) => (u.dimensiones_m2 ? Number(u.dimensiones_m2) : null) },
+        { col: 'renta', etiqueta: 'Renta ref.', valor: (u) => (u.renta_referencia ? Number(u.renta_referencia) : null) },
+        { col: 'estado', etiqueta: 'Estado', valor: (u) => (u.ocupada ? 'Ocupada' : u.en_mantenimiento ? 'Mantenimiento' : 'Libre') },
+      ],
+      orden: { col: 'nivel', dir: 'asc' },
+    }),
+
+    // Ya ordenadas por nivel y unidad: ese es el desempate al ordenar por cualquier otra columna
+    get filasTabla() {
+      return this.agrupadas.flatMap((g) => g.unidades);
+    },
+
+    nivelTexto(u) {
+      return nivelClave(u.nivel).texto;
+    },
+
     async init() {
       this.$watch("modal", (abierto) => {
         document.body.classList.toggle("modal-abierto", abierto);
@@ -101,6 +123,8 @@ export default function registrarUnidades(Alpine) {
       const inicial =
         activas.find((p) => String(p.id) === guardada) ?? activas[0] ?? data[0];
       this.propiedadId = inicial ? String(inicial.id) : "";
+
+      this.iniciarTabla('busqueda', 'filtroTipo', 'filtroEstado', 'propiedadId');
 
       if (this.propiedadId) await this.cargar();
       else this.cargando = false;

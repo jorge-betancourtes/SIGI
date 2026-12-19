@@ -1,5 +1,6 @@
 import { supabase } from '../supabase.js';
 import { limpiar, normalizar, crearMensajeError, conAviso } from '../utils.js';
+import { conTabla } from '../tabla.js';
 const COLUMNAS = [
   'id', 'tipo_persona', 'nombre', 'rfc', 'curp', 'representante_legal',
   'telefono', 'telefono_alterno', 'correo', 'domicilio', 'notas', 'activo',
@@ -60,11 +61,29 @@ export default function registrarPropietarios(Alpine) {
     guardando: false,
 
     ...conAviso(),
+    ...conTabla({
+      columnas: [
+        { col: 'nombre', etiqueta: 'Nombre', valor: (p) => p.nombre },
+        { col: 'rfc', etiqueta: 'RFC', valor: (p) => p.rfc, ocultar: 'col-xl' },
+        { col: 'telefono', etiqueta: 'Teléfono', valor: (p) => p.telefono },
+        { col: 'correo', etiqueta: 'Correo', valor: (p) => p.correo, ocultar: 'col-2xl' },
+        { col: 'tipo', etiqueta: 'Tipo', valor: (p) => p.tipo_persona, ocultar: 'col-2xl' },
+        { col: 'propiedades', etiqueta: 'Propiedades', valor: (p) => p.totalPropiedades },
+        { col: 'estado', etiqueta: 'Estado', valor: (p) => (p.activo ? 'Activo' : 'Archivado') },
+      ],
+      orden: { col: 'nombre', dir: 'asc' },
+    }),
+
+    get filasTabla() {
+      return this.filtrados;
+    },
+
 
     init() {
       this.$watch('modal', (abierto) => {
         document.body.classList.toggle('modal-abierto', abierto);
       });
+      this.iniciarTabla('busqueda', 'filtro');
       this.cargar();
     },
 

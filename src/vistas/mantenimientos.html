@@ -58,8 +58,49 @@
        class="p-6 text-center text-sm text-neutral-400"
        x-text="lista.length === 0 ? 'Aún no hay mantenimientos registrados.' : (vista === 'abiertos' && !busqueda && !filtroPropiedad && !filtroCategoria ? 'No hay trabajos abiertos.' : 'Sin resultados.')"></p>
 
-    <ul x-show="!cargando && !errorCarga" class="divide-y divide-white/10">
-      <template x-for="m in filtrados" :key="m.id">
+    <!-- Escritorio: tabla -->
+    <div class="hidden overflow-x-auto md:block" x-show="!cargando && !errorCarga && filasTabla.length > 0">
+      <table class="tabla">
+        <thead>
+          <tr>
+            <template x-for="c in columnas" :key="c.col || c.etiqueta">
+              <th scope="col" :aria-sort="ariaOrden(c.col)" :class="[c.clase, c.ocultar]">
+                <template x-if="c.col">
+                  <button type="button" class="th-btn" @click="ordenarPor(c.col)">
+                    <span x-text="c.etiqueta"></span>
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M8 10l4-4 4 4" :class="orden?.col === c.col && orden.dir === 'asc' ? '' : 'opacity-25'" />
+                      <path d="M8 14l4 4 4-4" :class="orden?.col === c.col && orden.dir === 'desc' ? '' : 'opacity-25'" />
+                    </svg>
+                  </button>
+                </template>
+                <template x-if="!c.col"><span class="sr-only" x-text="c.etiqueta"></span></template>
+              </th>
+            </template>
+          </tr>
+        </thead>
+        <tbody>
+          <template x-for="m in visibles()" :key="m.id">
+            <tr tabindex="0" @click="editar(m)" @keydown.enter="editar(m)">
+            <td class="whitespace-nowrap text-neutral-300" x-text="fecha(m.fecha)"></td>
+            <td><span class="line-clamp-2 max-w-[22rem] font-medium" x-text="m.descripcion"></span></td>
+            <td>
+              <span class="block max-w-[14rem] truncate" x-text="m.ubicacion"></span>
+              <span class="block max-w-[14rem] truncate text-xs text-neutral-500" x-text="m.propiedadNombre"></span>
+            </td>
+            <td class="col-xl whitespace-nowrap text-neutral-300" x-text="m.categoriaEtiqueta"></td>
+            <td class="col-2xl"><span class="block max-w-[12rem] truncate text-neutral-300" x-text="m.proveedor || '—'"></span></td>
+            <td class="whitespace-nowrap tabular-nums" x-text="m.costo === null ? '—' : moneda(m.costo)"></td>
+            <td><span class="badge" :class="m.estado === 'hecho' ? 'badge-muted' : ''" x-text="estadoEtiqueta(m.estado)"></span></td>
+            </tr>
+          </template>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Teléfono: lista compacta -->
+    <ul x-show="!cargando && !errorCarga" class="divide-y divide-white/10 md:hidden">
+      <template x-for="m in visibles()" :key="m.id">
         <li>
           <button type="button" class="list-row" @click="editar(m)">
             <span class="min-w-0 flex-1">
@@ -80,6 +121,27 @@
         </li>
       </template>
     </ul>
+
+    <!-- Paginación -->
+    <div class="tabla-pie" x-show="!cargando && !errorCarga && filasTabla.length > 0" x-cloak>
+      <p class="text-sm text-neutral-400">
+        <span x-text="desde()"></span>–<span x-text="hasta()"></span> de <span x-text="filasTabla.length"></span>
+      </p>
+      <div class="flex flex-wrap items-center gap-3">
+        <select class="input w-auto py-1.5 text-sm" x-model.number="tamano" @change="cambiarTamano()" aria-label="Filas por página">
+          <template x-for="n in tamanos" :key="n"><option :value="n" x-text="n + ' por página'"></option></template>
+        </select>
+        <div class="flex items-center gap-1" x-show="totalPaginas() > 1">
+          <button type="button" class="icon-btn disabled:pointer-events-none disabled:opacity-30" :disabled="paginaActual() === 1" @click="irA(paginaActual() - 1)" aria-label="Página anterior">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>
+          </button>
+          <span class="min-w-[6.5rem] text-center text-sm">Página <span x-text="paginaActual()"></span> de <span x-text="totalPaginas()"></span></span>
+          <button type="button" class="icon-btn disabled:pointer-events-none disabled:opacity-30" :disabled="paginaActual() === totalPaginas()" @click="irA(paginaActual() + 1)" aria-label="Página siguiente">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+          </button>
+        </div>
+      </div>
+    </div>
   </div>
 
   <!-- Aviso -->

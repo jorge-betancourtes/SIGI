@@ -3,6 +3,7 @@ import {
   limpiar, normalizar, aNumero, crearMensajeError, conAviso,
   hoyISO, formatoFecha, formatoMoneda,
 } from '../utils.js';
+import { conTabla } from '../tabla.js';
 
 export const CATEGORIAS = [
   { valor: 'plomeria', etiqueta: 'Plomería' },
@@ -73,6 +74,23 @@ export default function registrarMantenimientos(Alpine) {
     _timerConfirmar: null,
 
     ...conAviso(),
+    ...conTabla({
+      columnas: [
+        { col: 'fecha', etiqueta: 'Fecha', valor: (m) => m.fecha },
+        { col: 'descripcion', etiqueta: 'Trabajo', valor: (m) => m.descripcion },
+        { col: 'ubicacion', etiqueta: 'Ubicación', valor: (m) => `${m.propiedadNombre} ${m.ubicacion}` },
+        { col: 'categoria', etiqueta: 'Categoría', valor: (m) => m.categoriaEtiqueta, ocultar: 'col-xl' },
+        { col: 'proveedor', etiqueta: 'Proveedor', valor: (m) => m.proveedor, ocultar: 'col-2xl' },
+        { col: 'costo', etiqueta: 'Costo', valor: (m) => (m.costo === null ? null : Number(m.costo)) },
+        { col: 'estado', etiqueta: 'Estado', valor: (m) => m.estado },
+      ],
+      orden: { col: 'fecha', dir: 'desc' },
+    }),
+
+    get filasTabla() {
+      return this.filtrados;
+    },
+
 
     init() {
       this.$watch('modal', (abierto) => document.body.classList.toggle('modal-abierto', abierto));
@@ -80,6 +98,7 @@ export default function registrarMantenimientos(Alpine) {
       this.$watch('form', () => {
         if (Object.keys(this.errores).length) this.errores = {};
       });
+      this.iniciarTabla('busqueda', 'vista', 'filtroPropiedad', 'filtroCategoria');
       this.cargar();
     },
 

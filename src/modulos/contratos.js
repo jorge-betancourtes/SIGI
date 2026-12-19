@@ -1,5 +1,6 @@
 import { supabase } from '../supabase.js';
 import { limpiar, normalizar, aNumero, crearMensajeError, conAviso } from '../utils.js';
+import { conTabla } from '../tabla.js';
 
 const FRECUENCIAS = [
   { valor: 'diario', etiqueta: 'Diario' },
@@ -68,11 +69,28 @@ export default function registrarContratos(Alpine) {
     confirmandoEliminar: false,
 
     ...conAviso(),
+    ...conTabla({
+      columnas: [
+        { col: 'arrendatario', etiqueta: 'Arrendatario', valor: (c) => c.arrendatarioNombre },
+        { col: 'ubicacion', etiqueta: 'Unidad', valor: (c) => `${c.propiedadNombre} ${c.unidadTexto}` },
+        { col: 'renta', etiqueta: 'Renta', valor: (c) => Number(c.monto_renta) },
+        { col: 'frecuencia', etiqueta: 'Frecuencia', valor: (c) => c.frecuencia_pago, ocultar: 'col-xl' },
+        { col: 'vigencia', etiqueta: 'Vigencia', valor: (c) => c.fecha_inicio, ocultar: 'col-xl' },
+        { col: 'estado', etiqueta: 'Estado', valor: (c) => c.estado },
+      ],
+      orden: { col: 'arrendatario', dir: 'asc' },
+    }),
+
+    get filasTabla() {
+      return this.filtrados;
+    },
+
 
     init() {
       this.$watch('modal', (abierto) => {
         document.body.classList.toggle('modal-abierto', abierto);
       });
+      this.iniciarTabla('busqueda', 'filtroEstado');
       this.cargar();
     },
 

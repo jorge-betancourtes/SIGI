@@ -1,5 +1,6 @@
 import { supabase } from '../supabase.js';
 import { limpiar, normalizar, crearMensajeError, conAviso } from '../utils.js';
+import { conTabla } from '../tabla.js';
 
 const COLUMNAS = [
   'id', 'tipo_persona', 'nombre', 'rfc', 'curp', 'representante_legal',
@@ -69,10 +70,28 @@ export default function registrarArrendatarios(Alpine) {
     guardando: false,
 
     ...conAviso(),
+    ...conTabla({
+      columnas: [
+        { col: 'nombre', etiqueta: 'Nombre', valor: (a) => a.nombre },
+        { col: 'rfc', etiqueta: 'RFC', valor: (a) => a.rfc, ocultar: 'col-xl' },
+        { col: 'telefono', etiqueta: 'Teléfono', valor: (a) => a.telefono },
+        { col: 'correo', etiqueta: 'Correo', valor: (a) => a.correo, ocultar: 'col-2xl' },
+        { col: 'tipo', etiqueta: 'Tipo', valor: (a) => a.tipo_persona, ocultar: 'col-2xl' },
+        { col: 'contratos', etiqueta: 'Contratos', valor: (a) => a.contratosActivos },
+        { col: 'estado', etiqueta: 'Estado', valor: (a) => (a.activo ? 'Activo' : 'Archivado') },
+      ],
+      orden: { col: 'nombre', dir: 'asc' },
+    }),
+
+    get filasTabla() {
+      return this.filtrados;
+    },
+
     init() {
       this.$watch('modal', (abierto) => {
         document.body.classList.toggle('modal-abierto', abierto);
       });
+      this.iniciarTabla('busqueda', 'filtro');
       this.cargar();
     },
 

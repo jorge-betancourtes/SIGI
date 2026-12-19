@@ -1,5 +1,6 @@
 import { supabase } from "../supabase.js";
 import { limpiar, normalizar, aNumero, crearMensajeError, conAviso } from "../utils.js";
+import { conTabla } from '../tabla.js';
 
 const COLUMNAS = [
   "id",
@@ -103,11 +104,27 @@ export default function registrarPropiedades(Alpine) {
     coloniaAbierta: false,
 
     ...conAviso(),
+    ...conTabla({
+      columnas: [
+        { col: 'nombre', etiqueta: 'Propiedad', valor: (p) => p.nombre },
+        { col: 'lugar', etiqueta: 'Ubicación', valor: (p) => [p.colonia, p.municipio].filter(Boolean).join(', ') },
+        { col: 'duenos', etiqueta: 'Propietarios', valor: (p) => p.ligados.map((d) => d.nombre).join(' y '), ocultar: 'col-xl' },
+        { col: 'ocupacion', etiqueta: 'Ocupación', valor: (p) => (p.totalUnidades ? p.ocupadas / p.totalUnidades : null) },
+        { col: 'estado', etiqueta: 'Estado', valor: (p) => (p.activa ? 'Activa' : 'Archivada') },
+      ],
+      orden: { col: 'nombre', dir: 'asc' },
+    }),
+
+    get filasTabla() {
+      return this.filtradas;
+    },
+
 
     init() {
       this.$watch("modal", (abierto) => {
         document.body.classList.toggle("modal-abierto", abierto);
       });
+      this.iniciarTabla('busqueda', 'filtro');
       this.cargar();
     },
 

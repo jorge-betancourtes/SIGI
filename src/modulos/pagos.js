@@ -1,4 +1,5 @@
 import { supabase } from '../supabase.js';
+import { conTabla } from '../tabla.js';
 import {
   limpiar, normalizar, aNumero, crearMensajeError, conAviso,
   aISO, hoyISO, sumarDias, finDePeriodo, formatoFecha, formatoMoneda, montoEnLetras,
@@ -32,6 +33,24 @@ const mensajeError = crearMensajeError({
   23503: 'El contrato de este pago ya no existe. Recarga la página e inténtalo de nuevo.',
 });
 
+const COLUMNAS_PENDIENTES = [
+  { col: 'arrendatario', etiqueta: 'Arrendatario', valor: (c) => c.arrendatarioNombre },
+  { col: 'ubicacion', etiqueta: 'Unidad', valor: (c) => c.ubicacion },
+  { col: 'cubierto', etiqueta: 'Pagado hasta', valor: (c) => c.cubierto_hasta, ocultar: 'col-xl' },
+  { col: 'renta', etiqueta: 'Renta', valor: (c) => Number(c.monto_renta) },
+  { col: 'atraso', etiqueta: 'Atraso', valor: (c) => c.dias_atraso },
+  { col: null, etiqueta: 'Cobrar' },
+];
+
+const COLUMNAS_PAGOS = [
+  { col: 'fecha', etiqueta: 'Fecha', valor: (p) => p.fecha_pago },
+  { col: 'arrendatario', etiqueta: 'Arrendatario', valor: (p) => p.arrendatarioNombre },
+  { col: 'ubicacion', etiqueta: 'Unidad', valor: (p) => `${p.propiedadNombre} ${p.unidadTexto}` },
+  { col: 'periodo', etiqueta: 'Periodo', valor: (p) => p.periodo_inicio, ocultar: 'col-xl' },
+  { col: 'folio', etiqueta: 'Folio', valor: (p) => p.folio, ocultar: 'col-2xl' },
+  { col: 'monto', etiqueta: 'Monto', valor: (p) => Number(p.monto) },
+];
+
 export default function registrarPagos(Alpine) {
   Alpine.data('pagos', () => ({
     lista: [],
@@ -62,10 +81,26 @@ export default function registrarPagos(Alpine) {
 
     ...conAviso(),
 
+    // Dos tablas con columnas distintas: la de cobranza y la de pagos registrados
+    ...conTabla({ orden: { col: 'atraso', dir: 'desc' } }),
+
+    get columnas() {
+      return this.vista === 'pendientes' ? COLUMNAS_PENDIENTES : COLUMNAS_PAGOS;
+    },
+
+    get filasTabla() {
+      return this.vista === 'pendientes' ? this.pendientesFiltrados : this.filtrados;
+    },
+
     init() {
       const bloquear = () => document.body.classList.toggle('modal-abierto', this.modal || !!this.recibo);
       this.$watch('modal', bloquear);
       this.$watch('recibo', bloquear);
+      this.iniciarTabla('busqueda', 'filtroMes', 'vista');
+      // Cada vista tiene su propio orden de arranque
+      this.$watch('vista', () => {
+        this.orden = this.vista === 'pendientes' ? { col: 'atraso', dir: 'desc' } : { col: 'fecha', dir: 'desc' };
+      });
       this.cargar();
     },
 

@@ -1,7 +1,17 @@
 import { supabase } from '../supabase.js';
 import { aISO, formatoFecha, formatoMoneda } from '../utils.js';
 
-const POR_PAGINA = 40;
+const TAMANOS = [10, 25, 50, 100];
+const CLAVE_FILAS = 'sigi-filas';
+
+function leerTamano() {
+  try {
+    const n = Number(localStorage.getItem(CLAVE_FILAS));
+    return TAMANOS.includes(n) ? n : 25;
+  } catch {
+    return 25;
+  }
+}
 
 // Nombre de cada tabla, con su artículo para armar "Registró un pago", "Eliminó una propiedad"…
 const ENTIDADES = {
@@ -76,13 +86,17 @@ export default function registrarBitacora(Alpine) {
     periodos: PERIODOS,
     entidades: Object.entries(ENTIDADES).map(([valor, e]) => ({ valor, etiqueta: e.plural })),
     usuarios: [],
+    hayPanel: false,
 
     filtro: { periodo: '30', tabla: '', accion: '', usuario: '', texto: '' },
 
     movimientos: [],
     total: 0,
+    pagina: 1,
+    tamano: leerTamano(),
+    tamanos: TAMANOS,
+    masRecientesPrimero: true,
     cargando: true,
-    cargandoMas: false,
     errorCarga: '',
     seleccionado: null,
     _timer: null,
@@ -91,6 +105,9 @@ export default function registrarBitacora(Alpine) {
       this.$watch('seleccionado', (m) => document.body.classList.toggle('modal-abierto', !!m));
       const { data } = await supabase.from('perfiles').select('id, nombre').order('nombre');
       this.usuarios = data ?? [];
+      // La opción "Panel de Supabase" solo aparece si hay movimientos hechos fuera de la app
+      const { count } = await supabase.from('bitacora').select('id', { count: 'exact', head: true }).is('usuario_id', null);
+      this.hayPanel = (count ?? 0) > 0;
       this.$watch('filtro.texto', () => {
         clearTimeout(this._timer);
         this._timer = setTimeout(() => this.aplicar(), 350);
@@ -109,14 +126,16 @@ export default function registrarBitacora(Alpine) {
       else if (f.usuario) q = q.eq('usuario_id', f.usuario);
       const texto = f.texto.trim().replace(/[%,()]/g, ' ');
       if (texto) q = q.ilike('resumen', `%${texto}%`);
-      return q.order('fecha', { ascending: false }).order('id', { ascending: false });
+      return q.order('fecha', { ascending: !this.masRecientesPrimero }).order('id', { ascending: !this.masRecientesPrimero });
     },
 
-    async aplicar() {
+    async aplicar(pagina = 1) {
       this.cargando = true;
       this.errorCarga = '';
       this.seleccionado = null;
-      const { data, error, count } = await this.consulta().range(0, POR_PAGINA - 1);
+      this.pagina = pagina;
+      const desde = (pagina - 1) * this.tamano;
+      const { data, error, count } = await this.consulta().range(desde, desde + this.tamano - 1);
       this.cargando = false;
       if (error) {
         console.error(error);
@@ -127,21 +146,36 @@ export default function registrarBitacora(Alpine) {
       this.total = count ?? data.length;
     },
 
-    async cargarMas() {
-      this.cargandoMas = true;
-      const desde = this.movimientos.length;
-      const { data, error } = await this.consulta().range(desde, desde + POR_PAGINA - 1);
-      this.cargandoMas = false;
-      if (error) {
-        console.error(error);
-        this.errorCarga = 'No se pudieron cargar más movimientos.';
-        return;
-      }
-      this.movimientos.push(...data);
+    // ---- Paginación (la hace el servidor: la bitácora puede ser enorme) ----
+    totalPaginas() {
+      return Math.max(1, Math.ceil(this.total / this.tamano));
     },
 
-    get hayMas() {
-      return this.movimientos.length < this.total;
+    paginaActual() {
+      return this.pagina;
+    },
+
+    desde() {
+      return this.total ? (this.pagina - 1) * this.tamano + 1 : 0;
+    },
+
+    hasta() {
+      return Math.min(this.pagina * this.tamano, this.total);
+    },
+
+    irA(n) {
+      const destino = Math.min(Math.max(1, n), this.totalPaginas());
+      if (destino !== this.pagina) this.aplicar(destino);
+    },
+
+    cambiarTamano() {
+      try { localStorage.setItem(CLAVE_FILAS, String(this.tamano)); } catch { /* sin almacenamiento */ }
+      this.aplicar(1);
+    },
+
+    alternarOrden() {
+      this.masRecientesPrimero = !this.masRecientesPrimero;
+      this.aplicar(1);
     },
 
     get hayFiltros() {
@@ -152,26 +186,6 @@ export default function registrarBitacora(Alpine) {
     limpiarFiltros() {
       this.filtro = { periodo: '30', tabla: '', accion: '', usuario: '', texto: '' };
       this.aplicar();
-    },
-
-    // Movimientos agrupados por día
-    get grupos() {
-      const hoy = aISO(new Date());
-      const ayer = aISO(new Date(Date.now() - 86400000));
-      const mapa = new Map();
-      for (const m of this.movimientos) {
-        const dia = aISO(new Date(m.fecha));
-        if (!mapa.has(dia)) {
-          mapa.set(dia, {
-            dia,
-            etiqueta: dia === hoy ? 'Hoy' : dia === ayer ? 'Ayer'
-              : formatoFecha(dia, { weekday: 'long', day: 'numeric', month: 'long' }),
-            items: [],
-          });
-        }
-        mapa.get(dia).items.push(m);
-      }
-      return [...mapa.values()];
     },
 
     titulo(m) {
@@ -186,6 +200,19 @@ export default function registrarBitacora(Alpine) {
     // El resumen viene como "dato · dato · dato": se muestra por piezas
     piezas(m) {
       return String(m.resumen || '').split(' · ').map((t) => t.trim()).filter(Boolean);
+    },
+
+    dia(m) {
+      return new Date(m.fecha).toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' });
+    },
+
+    accionEtiqueta(m) {
+      return { INSERT: 'Alta', UPDATE: 'Cambio', DELETE: 'Eliminación' }[m.accion] ?? m.accion;
+    },
+
+    entidadEtiqueta(m) {
+      const nombre = ENTIDADES[m.tabla]?.nombre ?? m.tabla;
+      return nombre.charAt(0).toUpperCase() + nombre.slice(1);
     },
 
     hora(m) {

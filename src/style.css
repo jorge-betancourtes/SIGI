@@ -22,6 +22,46 @@
   .input[aria-invalid="true"] {
     @apply ring-2 ring-white;
   }
+
+  /* Filtros y buscadores que van sobre el fondo de la página: más oscuros, con borde y sombra para que se noten */
+  .input:not(.modal-panel .input, .card .input, .panel .input) {
+    @apply bg-neutral-900 shadow-sm shadow-black/30 ring-white/25 hover:ring-white/45 focus:ring-2 focus:ring-white;
+  }
+
+  /* Buscadores: lupa a la izquierda y "x" propia para borrar */
+  input[type="search"].input {
+    @apply bg-no-repeat pl-11;
+    -webkit-appearance: none;
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23a3a3a3' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='9' cy='9' r='5.5'/%3E%3Cpath d='M13.2 13.2 17 17'/%3E%3C/svg%3E");
+    background-position: 0.8rem center;
+    background-size: 1.25rem 1.25rem;
+  }
+  input[type="search"].input::-webkit-search-cancel-button {
+    -webkit-appearance: none;
+    appearance: none;
+    height: 1rem;
+    width: 1rem;
+    cursor: pointer;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23a3a3a3' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M5 5l10 10M15 5L5 15'/%3E%3C/svg%3E") center / contain no-repeat;
+  }
+
+  /* Selectores: sin la flecha nativa, con flecha propia y el mismo aspecto que los campos */
+  select.input {
+    @apply cursor-pointer truncate bg-no-repeat pr-10 transition hover:ring-white/30 disabled:cursor-not-allowed disabled:opacity-40;
+    appearance: none;
+    -webkit-appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23a3a3a3' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5.5 7.75 10 12.25l4.5-4.5'/%3E%3C/svg%3E");
+    background-position: right 0.75rem center;
+    background-size: 1.25rem 1.25rem;
+  }
+  /* Opción vacía ("Todas", "Secciones"…) seleccionada: se ve como texto de apoyo */
+  select.input:has(option[value=""]:checked) {
+    @apply text-neutral-400;
+  }
+  select.input option {
+    @apply bg-neutral-900 text-white;
+  }
   .btn-primary {
     @apply inline-flex w-full items-center justify-center gap-2 rounded-lg bg-white px-4 py-2.5 text-sm font-semibold text-neutral-900 shadow-sm transition hover:bg-neutral-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-neutral-900 disabled:cursor-not-allowed disabled:opacity-40;
   }
@@ -50,6 +90,40 @@
   .list-row {
     @apply flex w-full items-center gap-3 px-4 py-3.5 text-left transition hover:bg-white/5 focus:outline-none focus-visible:bg-white/5;
   }
+  /* ---------- Tablas de listados ---------- */
+  .tabla {
+    @apply w-full text-left text-sm;
+  }
+  .tabla thead th {
+    @apply whitespace-nowrap border-b border-white/10 bg-white/5 px-3 text-left text-xs font-semibold uppercase tracking-wider text-neutral-400;
+  }
+  .th-btn {
+    @apply -mx-2 inline-flex items-center gap-1 rounded-md px-2 py-2.5 uppercase tracking-wider transition hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-white;
+  }
+  .tabla tbody tr {
+    @apply cursor-pointer border-b border-white/10 transition last:border-b-0 hover:bg-white/5 focus:outline-none focus-visible:bg-white/10;
+  }
+  .tabla th:first-child,
+  .tabla td:first-child {
+    @apply pl-4;
+  }
+  .tabla th:last-child,
+  .tabla td:last-child {
+    @apply pr-4;
+  }
+  .tabla td {
+    @apply px-3 py-2.5 align-middle;
+  }
+  /* Columnas secundarias: solo aparecen cuando hay ancho para ellas */
+  .col-xl {
+    @apply hidden xl:table-cell;
+  }
+  .col-2xl {
+    @apply hidden 2xl:table-cell;
+  }
+  .tabla-pie {
+    @apply flex flex-wrap items-center justify-between gap-3 border-t border-white/10 px-4 py-3;
+  }
   .badge {
     @apply inline-flex items-center rounded-full bg-white/10 px-2 py-0.5 text-xs font-medium text-neutral-300;
   }
@@ -62,13 +136,18 @@
 
   /* ---------- Formularios ---------- */
   .seg-group {
-    @apply flex gap-1 rounded-lg bg-neutral-800 p-1;
+    @apply flex gap-1 rounded-xl bg-neutral-900 p-1 shadow-inner shadow-black/30 ring-1 ring-inset ring-white/15;
   }
   .seg {
-    @apply flex-1 rounded-md px-3 py-2 text-sm font-medium text-neutral-400 transition hover:text-white;
+    @apply flex-1 cursor-pointer rounded-lg px-3 py-2 text-sm font-medium text-neutral-400 transition hover:bg-white/10 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-white;
   }
   .seg-active {
-    @apply bg-white text-neutral-900 hover:text-neutral-900;
+    @apply bg-white text-neutral-900 shadow-md shadow-black/30 hover:bg-white hover:text-neutral-900;
+  }
+  /* Dentro de un diálogo o una tarjeta el fondo ya es oscuro: el grupo se aclara para seguir viéndose */
+  .modal-panel .seg-group,
+  .panel .seg-group {
+    @apply bg-neutral-800;
   }
   .section-title {
     @apply text-xs font-semibold uppercase tracking-wider text-neutral-500;
@@ -179,6 +258,15 @@ html.light {
 }
 html.light .input {
   color-scheme: light;
+}
+html.light input[type="search"].input {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23525252' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='9' cy='9' r='5.5'/%3E%3Cpath d='M13.2 13.2 17 17'/%3E%3C/svg%3E");
+}
+html.light input[type="search"].input::-webkit-search-cancel-button {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23525252' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M5 5l10 10M15 5L5 15'/%3E%3C/svg%3E");
+}
+html.light select.input {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23525252' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5.5 7.75 10 12.25l4.5-4.5'/%3E%3C/svg%3E");
 }
 html.light .card,
 html.light .modal-panel {

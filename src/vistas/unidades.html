@@ -21,24 +21,22 @@
 
   <template x-if="propiedadesActivas.length > 0">
     <div>
-      <div class="mt-6 flex flex-col gap-3 sm:flex-row">
-        <select class="input sm:flex-1" x-model="propiedadId" @change="cambiarPropiedad()" aria-label="Propiedad">
+      <div class="mt-6 flex flex-col gap-3 lg:flex-row">
+        <select class="input lg:w-56 lg:shrink-0" x-model="propiedadId" @change="cambiarPropiedad()" aria-label="Propiedad">
           <template x-for="p in propiedadesActivas" :key="p.id">
             <option :value="String(p.id)" x-text="p.nombre"></option>
           </template>
         </select>
-      </div>
 
-      <div class="mt-3 flex flex-col gap-3 sm:flex-row">
-        <input type="search" class="input sm:flex-1" x-model="busqueda" autocomplete="off"
+        <input type="search" class="input lg:flex-1" x-model="busqueda" autocomplete="off"
                placeholder="Buscar por identificador o nivel" aria-label="Buscar unidades" />
-        <select class="input sm:w-44" x-model="filtroTipo" aria-label="Filtrar por tipo">
+        <select class="input lg:w-44 lg:shrink-0" x-model="filtroTipo" aria-label="Filtrar por tipo">
           <option value="todos">Todos los tipos</option>
           <template x-for="t in tipos" :key="t.valor">
             <option :value="t.valor" x-text="t.etiqueta"></option>
           </template>
         </select>
-        <select class="input sm:w-44" x-model="filtroEstado" aria-label="Filtrar por estado">
+        <select class="input lg:w-44 lg:shrink-0" x-model="filtroEstado" aria-label="Filtrar por estado">
           <option value="todas">Todas</option>
           <option value="ocupadas">Ocupadas</option>
           <option value="libres">Libres</option>
@@ -54,37 +52,89 @@
           <button type="button" class="btn-secondary mt-3 sm:w-auto" @click="cargar()">Reintentar</button>
         </div>
 
-        <p x-show="!cargando && !errorCarga && agrupadas.length === 0" x-cloak
+        <p x-show="!cargando && !errorCarga && filtradas.length === 0" x-cloak
            class="p-6 text-center text-sm text-neutral-400"
            x-text="lista.length === 0 ? 'Esta propiedad aún no tiene unidades. Agrega la primera.' : 'Sin resultados.'"></p>
 
         <template x-if="!cargando && !errorCarga">
           <div>
-            <template x-for="grupo in agrupadas" :key="grupo.nivel">
-              <div>
-                <p class="nivel-header" x-text="grupo.nivel"></p>
-                <ul class="divide-y divide-white/10">
-                  <template x-for="u in grupo.unidades" :key="u.id">
-                    <li>
-                      <button type="button" class="list-row" @click="editar(u)">
-                        <span class="min-w-0 flex-1">
-                          <span class="block truncate font-medium" x-text="u.identificador"></span>
-                          <span class="block truncate text-sm text-neutral-400">
-                            <span x-text="tipoEtiqueta(u.tipo)"></span>
-                            <template x-if="u.dimensiones_m2"><span> · <span x-text="u.dimensiones_m2"></span> m²</span></template>
-                            <template x-if="u.renta_referencia"><span> · $<span x-text="Number(u.renta_referencia).toLocaleString('es-MX')"></span></span></template>
-                          </span>
-                        </span>
-                        <span class="badge shrink-0" :class="u.ocupada ? '' : (u.en_mantenimiento ? '' : 'badge-muted')"
-                              x-text="estadoUnidad(u)"></span>
-                      </button>
-                    </li>
+          <!-- Escritorio: tabla -->
+          <div class="hidden overflow-x-auto md:block" x-show="filasTabla.length > 0">
+            <table class="tabla">
+              <thead>
+                <tr>
+                  <template x-for="c in columnas" :key="c.col || c.etiqueta">
+                    <th scope="col" :aria-sort="ariaOrden(c.col)" :class="[c.clase, c.ocultar]">
+                      <template x-if="c.col">
+                        <button type="button" class="th-btn" @click="ordenarPor(c.col)">
+                          <span x-text="c.etiqueta"></span>
+                          <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M8 10l4-4 4 4" :class="orden?.col === c.col && orden.dir === 'asc' ? '' : 'opacity-25'" />
+                            <path d="M8 14l4 4 4-4" :class="orden?.col === c.col && orden.dir === 'desc' ? '' : 'opacity-25'" />
+                          </svg>
+                        </button>
+                      </template>
+                      <template x-if="!c.col"><span class="sr-only" x-text="c.etiqueta"></span></template>
+                    </th>
                   </template>
-                </ul>
-              </div>
-            </template>
+                </tr>
+              </thead>
+              <tbody>
+                <template x-for="u in visibles()" :key="u.id">
+                  <tr tabindex="0" @click="editar(u)" @keydown.enter="editar(u)">
+                  <td class="whitespace-nowrap text-neutral-300" x-text="nivelTexto(u)"></td>
+                  <td><span class="block max-w-[14rem] truncate font-medium" x-text="u.identificador"></span></td>
+                  <td class="whitespace-nowrap text-neutral-300" x-text="tipoEtiqueta(u.tipo)"></td>
+                  <td class="whitespace-nowrap tabular-nums text-neutral-300" x-text="u.dimensiones_m2 ? u.dimensiones_m2 + ' m²' : '—'"></td>
+                  <td class="whitespace-nowrap tabular-nums" x-text="u.renta_referencia ? '$' + Number(u.renta_referencia).toLocaleString('es-MX') : '—'"></td>
+                  <td><span class="badge" :class="u.ocupada || u.en_mantenimiento ? '' : 'badge-muted'" x-text="estadoUnidad(u)"></span></td>
+                  </tr>
+                </template>
+              </tbody>
+            </table>
+          </div>
+
+            <!-- Teléfono: lista compacta -->
+            <ul class="divide-y divide-white/10 md:hidden">
+              <template x-for="u in visibles()" :key="u.id">
+                <li>
+                  <button type="button" class="list-row" @click="editar(u)">
+                    <span class="min-w-0 flex-1">
+                      <span class="block truncate font-medium" x-text="u.identificador"></span>
+                      <span class="block truncate text-sm text-neutral-400">
+                        <span x-text="nivelTexto(u)"></span> · <span x-text="tipoEtiqueta(u.tipo)"></span>
+                        <template x-if="u.dimensiones_m2"><span> · <span x-text="u.dimensiones_m2"></span> m²</span></template>
+                        <template x-if="u.renta_referencia"><span> · $<span x-text="Number(u.renta_referencia).toLocaleString('es-MX')"></span></span></template>
+                      </span>
+                    </span>
+                    <span class="badge shrink-0" :class="u.ocupada || u.en_mantenimiento ? '' : 'badge-muted'" x-text="estadoUnidad(u)"></span>
+                  </button>
+                </li>
+              </template>
+            </ul>
           </div>
         </template>
+
+        <!-- Paginación -->
+        <div class="tabla-pie" x-show="!cargando && !errorCarga && filasTabla.length > 0" x-cloak>
+          <p class="text-sm text-neutral-400">
+            <span x-text="desde()"></span>–<span x-text="hasta()"></span> de <span x-text="filasTabla.length"></span>
+          </p>
+          <div class="flex flex-wrap items-center gap-3">
+            <select class="input w-auto py-1.5 text-sm" x-model.number="tamano" @change="cambiarTamano()" aria-label="Filas por página">
+              <template x-for="n in tamanos" :key="n"><option :value="n" x-text="n + ' por página'"></option></template>
+            </select>
+            <div class="flex items-center gap-1" x-show="totalPaginas() > 1">
+              <button type="button" class="icon-btn disabled:pointer-events-none disabled:opacity-30" :disabled="paginaActual() === 1" @click="irA(paginaActual() - 1)" aria-label="Página anterior">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>
+              </button>
+              <span class="min-w-[6.5rem] text-center text-sm">Página <span x-text="paginaActual()"></span> de <span x-text="totalPaginas()"></span></span>
+              <button type="button" class="icon-btn disabled:pointer-events-none disabled:opacity-30" :disabled="paginaActual() === totalPaginas()" @click="irA(paginaActual() + 1)" aria-label="Página siguiente">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+              </button>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   </template>

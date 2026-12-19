@@ -5,10 +5,10 @@
   </div>
 
   <!-- Filtros -->
-  <div class="mt-5 space-y-3 xl:flex xl:items-center xl:gap-3 xl:space-y-0">
-    <input type="search" class="input xl:flex-1" placeholder="Buscar nombre, monto o folio…" x-model="filtro.texto" aria-label="Buscar" />
+  <div class="mt-5 space-y-3 2xl:flex 2xl:items-center 2xl:gap-3 2xl:space-y-0">
+    <input type="search" class="input 2xl:flex-1" placeholder="Buscar nombre, monto o folio…" x-model="filtro.texto" aria-label="Buscar" />
 
-    <div class="grid grid-cols-2 gap-3 lg:grid-cols-4 xl:w-[48rem] xl:shrink-0">
+    <div class="grid grid-cols-2 gap-3 lg:grid-cols-4 2xl:w-[48rem] 2xl:shrink-0">
       <select class="input" x-model="filtro.periodo" @change="aplicar()" aria-label="Periodo">
         <template x-for="p in periodos" :key="p.valor">
           <option :value="p.valor" x-text="p.etiqueta"></option>
@@ -34,7 +34,7 @@
         <template x-for="u in usuarios" :key="u.id">
           <option :value="u.id" x-text="u.nombre"></option>
         </template>
-        <option value="sql">Panel de Supabase (SQL)</option>
+        <template x-if="hayPanel"><option value="sql">Panel de Supabase (SQL)</option></template>
       </select>
     </div>
 
@@ -55,49 +55,95 @@
     <p class="text-sm text-neutral-400">No hay movimientos con estos filtros.</p>
   </div>
 
-  <!-- Movimientos por día -->
-  <div class="mt-4 space-y-6" x-show="!cargando">
-    <template x-for="g in grupos" :key="g.dia">
-      <div>
-        <h3 class="section-title first-letter:uppercase" x-text="g.etiqueta"></h3>
-        <ul class="panel mt-2 divide-y divide-white/10 overflow-hidden">
-          <template x-for="m in g.items" :key="m.id">
-            <li>
-              <button type="button" class="flex w-full items-start gap-3 px-4 py-3.5 text-left transition hover:bg-white/5"
-                      @click="abrir(m)" aria-haspopup="dialog">
-                <!-- Icono de la acción -->
-                <span class="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full"
-                      :class="m.accion === 'DELETE' ? 'bg-white text-neutral-900' : 'bg-white/10'">
-                  <svg x-show="m.accion === 'INSERT'" xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
-                  <svg x-show="m.accion === 'UPDATE'" xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9a2.8 2.8 0 00-4-4L4 16v4z" /></svg>
-                  <svg x-show="m.accion === 'DELETE'" xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13" /></svg>
-                </span>
+  <!-- Movimientos -->
+  <div class="panel mt-4" x-show="!cargando && !errorCarga && movimientos.length > 0">
 
-                <span class="min-w-0 flex-1">
-                  <span class="flex flex-wrap items-center gap-x-2 gap-y-1">
-                    <span class="text-sm font-medium" x-text="titulo(m)"></span>
-                    <span class="badge" x-show="esImportante(m)" x-cloak>Importante</span>
-                  </span>
-                  <span class="mt-0.5 block text-sm text-neutral-300 [overflow-wrap:anywhere]" x-show="m.resumen" x-text="m.resumen"></span>
-                  <span class="mt-0.5 block text-xs text-neutral-400" x-text="quien(m)"></span>
-                </span>
-
-                <span class="flex shrink-0 flex-col items-end gap-1 text-xs text-neutral-400">
-                  <span x-text="hora(m)"></span>
-                  <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
-                </span>
+    <!-- Escritorio: tabla -->
+    <div class="hidden overflow-x-auto md:block">
+      <table class="tabla">
+        <thead>
+          <tr>
+            <th scope="col" :aria-sort="masRecientesPrimero ? 'descending' : 'ascending'">
+              <button type="button" class="th-btn" @click="alternarOrden()">
+                <span>Fecha</span>
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M8 10l4-4 4 4" :class="masRecientesPrimero ? 'opacity-25' : ''" />
+                  <path d="M8 14l4 4 4-4" :class="masRecientesPrimero ? '' : 'opacity-25'" />
+                </svg>
               </button>
-            </li>
+            </th>
+            <th scope="col"><span class="block py-2.5">Acción</span></th>
+            <th scope="col"><span class="block py-2.5">Sección</span></th>
+            <th scope="col"><span class="block py-2.5">Detalle</span></th>
+            <th scope="col" class="col-xl"><span class="block py-2.5">Usuario</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          <template x-for="m in movimientos" :key="m.id">
+            <tr tabindex="0" @click="abrir(m)" @keydown.enter="abrir(m)">
+              <td class="whitespace-nowrap">
+                <span class="block" x-text="dia(m)"></span>
+                <span class="block text-xs text-neutral-500" x-text="hora(m)"></span>
+              </td>
+              <td>
+                <span class="badge" :class="m.accion === 'DELETE' ? 'bg-white! text-neutral-900!' : ''" x-text="accionEtiqueta(m)"></span>
+              </td>
+              <td class="whitespace-nowrap text-neutral-300" x-text="entidadEtiqueta(m)"></td>
+              <td>
+                <span class="flex items-center gap-2">
+                  <span class="line-clamp-2 max-w-[30rem] [overflow-wrap:anywhere]" x-text="m.resumen || titulo(m)"></span>
+                  <span class="badge shrink-0" x-show="esImportante(m)" x-cloak>Importante</span>
+                </span>
+              </td>
+              <td class="col-xl"><span class="block max-w-[14rem] truncate text-neutral-300" x-text="quien(m)"></span></td>
+            </tr>
           </template>
-        </ul>
-      </div>
-    </template>
-  </div>
+        </tbody>
+      </table>
+    </div>
 
-  <div class="mt-6 text-center" x-show="!cargando && hayMas" x-cloak>
-    <button type="button" class="btn-secondary sm:w-auto sm:px-6" :disabled="cargandoMas" @click="cargarMas()">
-      <span x-text="cargandoMas ? 'Cargando…' : 'Cargar más'"></span>
-    </button>
+    <!-- Teléfono: lista compacta -->
+    <ul class="divide-y divide-white/10 md:hidden">
+      <template x-for="m in movimientos" :key="m.id">
+        <li>
+          <button type="button" class="list-row items-start" @click="abrir(m)" aria-haspopup="dialog">
+            <span class="min-w-0 flex-1">
+              <span class="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <span class="text-sm font-medium" x-text="titulo(m)"></span>
+                <span class="badge" x-show="esImportante(m)" x-cloak>Importante</span>
+              </span>
+              <span class="mt-0.5 block text-sm text-neutral-300 [overflow-wrap:anywhere]" x-show="m.resumen" x-text="m.resumen"></span>
+              <span class="mt-0.5 block text-xs text-neutral-400" x-text="quien(m)"></span>
+            </span>
+            <span class="shrink-0 text-right text-xs text-neutral-400">
+              <span class="block" x-text="dia(m)"></span>
+              <span class="block" x-text="hora(m)"></span>
+            </span>
+          </button>
+        </li>
+      </template>
+    </ul>
+
+    <!-- Paginación -->
+    <div class="tabla-pie">
+      <p class="text-sm text-neutral-400">
+        <span x-text="desde()"></span>–<span x-text="hasta()"></span> de <span x-text="total"></span>
+      </p>
+      <div class="flex flex-wrap items-center gap-3">
+        <select class="input w-auto py-1.5 text-sm" x-model.number="tamano" @change="cambiarTamano()" aria-label="Filas por página">
+          <template x-for="n in tamanos" :key="n"><option :value="n" x-text="n + ' por página'"></option></template>
+        </select>
+        <div class="flex items-center gap-1" x-show="totalPaginas() > 1">
+          <button type="button" class="icon-btn disabled:pointer-events-none disabled:opacity-30" :disabled="pagina === 1" @click="irA(pagina - 1)" aria-label="Página anterior">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>
+          </button>
+          <span class="min-w-[6.5rem] text-center text-sm">Página <span x-text="pagina"></span> de <span x-text="totalPaginas()"></span></span>
+          <button type="button" class="icon-btn disabled:pointer-events-none disabled:opacity-30" :disabled="pagina === totalPaginas()" @click="irA(pagina + 1)" aria-label="Página siguiente">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+          </button>
+        </div>
+      </div>
+    </div>
   </div>
 
   <!-- Detalle de un movimiento -->
