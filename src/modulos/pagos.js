@@ -65,6 +65,8 @@ export default function registrarPagos(Alpine) {
     filtroMes: hoyISO().slice(0, 7), // 'YYYY-MM'; vacío = todos
 
     modal: false,
+    editandoId: null, // id del pago que se está editando (null = pago nuevo)
+    editandoEtiqueta: '',
     form: vacio(),
     errores: {},
     errorForm: '',
@@ -232,6 +234,7 @@ export default function registrarPagos(Alpine) {
 
     // El periodo que se está capturando empieza antes de lo que ya está pagado
     get traslape() {
+      if (this.editandoId) return false;
       const c = this.contratoForm;
       return !!(c && this.form.periodo_inicio && this.form.periodo_inicio <= c.cubierto_hasta
         && c.cubierto_hasta >= c.fecha_inicio);
@@ -241,6 +244,10 @@ export default function registrarPagos(Alpine) {
     diasTexto: (n) => (n === 1 ? '1 día' : `${n} días`),
     moneda: formatoMoneda,
     fecha: (iso) => formatoFecha(iso),
+    // El recibo se emitió en un instante (UTC): se convierte a la fecha local, no al corte UTC
+    emisionISO(r) {
+      return r.fechaEmision ? aISO(new Date(r.fechaEmision)) : r.fecha_pago;
+    },
     fechaLarga: (iso) => formatoFecha(iso, { day: 'numeric', month: 'long', year: 'numeric' }),
     letras: montoEnLetras,
 
@@ -253,6 +260,8 @@ export default function registrarPagos(Alpine) {
     // ---------- Registrar pago ----------
 
     nuevo(contrato = null) {
+      this.editandoId = null;
+      this.editandoEtiqueta = '';
       this.form = vacio();
       this.errores = {};
       this.errorForm = '';
@@ -260,6 +269,25 @@ export default function registrarPagos(Alpine) {
         this.form.contrato_id = String(contrato.id);
         this.contratoElegido();
       }
+      this.modal = true;
+    },
+
+    // Abre el formulario con los datos de un pago ya registrado
+    editar(p) {
+      this.cerrarRecibo();
+      this.editandoId = p.id;
+      this.editandoEtiqueta = `${p.arrendatarioNombre} · ${p.propiedadNombre} · ${p.unidadTexto}`;
+      this.form = {
+        contrato_id: String(p.contrato_id),
+        fecha_pago: p.fecha_pago,
+        monto: String(p.monto),
+        periodo_inicio: p.periodo_inicio,
+        periodo_fin: p.periodo_fin,
+        metodo_pago: p.metodo_pago ?? '',
+        notas: p.notas ?? '',
+      };
+      this.errores = {};
+      this.errorForm = '';
       this.modal = true;
     },
 
@@ -286,7 +314,7 @@ export default function registrarPagos(Alpine) {
       const f = this.form;
       const errores = {};
 
-      if (!f.contrato_id) errores.contrato_id = 'Elige el contrato.';
+      if (!this.editandoId && !f.contrato_id) errores.contrato_id = 'Elige el contrato.';
       if (!f.fecha_pago) errores.fecha_pago = 'Escribe la fecha del pago.';
 
       const monto = limpiar(f.monto);
@@ -322,8 +350,16 @@ export default function registrarPagos(Alpine) {
       };
 
       this.guardando = true;
-      // El recibo (con su folio) lo crea la base de datos con un trigger
-      const { data, error } = await supabase.from('pagos').insert(payload).select('id').single();
+      let data;
+      let error;
+      if (this.editandoId) {
+        // Al editar no se cambia el contrato; el código de control del recibo se recalcula en la base de datos
+        const { contrato_id, ...cambios } = payload;
+        ({ data, error } = await supabase.from('pagos').update(cambios).eq('id', this.editandoId).select('id').single());
+      } else {
+        // El recibo (con su folio) lo crea la base de datos con un trigger
+        ({ data, error } = await supabase.from('pagos').insert(payload).select('id').single());
+      }
       this.guardando = false;
 
       if (error) {
@@ -338,7 +374,8 @@ export default function registrarPagos(Alpine) {
       await this.cargar(true);
       const nuevo = this.lista.find((p) => p.id === data.id);
       if (nuevo) this.abrirRecibo(nuevo);
-      this.avisar('Pago registrado');
+      this.avisar(this.editandoId ? 'Pago actualizado' : 'Pago registrado');
+      this.editandoId = null;
     },
 
     // ---------- Recibo ----------

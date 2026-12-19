@@ -58,8 +58,29 @@
   <!-- Movimientos -->
   <div class="panel mt-4" x-show="!cargando && !errorCarga && movimientos.length > 0">
 
+  <!-- Paginación (arriba, para no bajar hasta el final) -->
+  <div class="tabla-pie">
+    <p class="text-sm text-neutral-400">
+      <span x-text="desde()"></span>–<span x-text="hasta()"></span> de <span x-text="total"></span>
+    </p>
+    <div class="flex flex-wrap items-center gap-3">
+      <select class="input w-auto py-1.5 text-sm" x-model.number="tamano" @change="cambiarTamano()" aria-label="Filas por página">
+        <template x-for="n in tamanos" :key="n"><option :value="n" x-text="n + ' por página'"></option></template>
+      </select>
+      <div class="flex items-center gap-1" x-show="totalPaginas() > 1">
+        <button type="button" class="icon-btn disabled:pointer-events-none disabled:opacity-30" :disabled="pagina === 1" @click="irA(pagina - 1)" aria-label="Página anterior">
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>
+        </button>
+        <span class="min-w-[6.5rem] text-center text-sm">Página <span x-text="pagina"></span> de <span x-text="totalPaginas()"></span></span>
+        <button type="button" class="icon-btn disabled:pointer-events-none disabled:opacity-30" :disabled="pagina === totalPaginas()" @click="irA(pagina + 1)" aria-label="Página siguiente">
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+        </button>
+      </div>
+    </div>
+  </div>
+
     <!-- Escritorio: tabla -->
-    <div class="hidden overflow-x-auto md:block">
+    <div class="tabla-scroll hidden md:block">
       <table class="tabla">
         <thead>
           <tr>
@@ -124,26 +145,6 @@
       </template>
     </ul>
 
-    <!-- Paginación -->
-    <div class="tabla-pie">
-      <p class="text-sm text-neutral-400">
-        <span x-text="desde()"></span>–<span x-text="hasta()"></span> de <span x-text="total"></span>
-      </p>
-      <div class="flex flex-wrap items-center gap-3">
-        <select class="input w-auto py-1.5 text-sm" x-model.number="tamano" @change="cambiarTamano()" aria-label="Filas por página">
-          <template x-for="n in tamanos" :key="n"><option :value="n" x-text="n + ' por página'"></option></template>
-        </select>
-        <div class="flex items-center gap-1" x-show="totalPaginas() > 1">
-          <button type="button" class="icon-btn disabled:pointer-events-none disabled:opacity-30" :disabled="pagina === 1" @click="irA(pagina - 1)" aria-label="Página anterior">
-            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>
-          </button>
-          <span class="min-w-[6.5rem] text-center text-sm">Página <span x-text="pagina"></span> de <span x-text="totalPaginas()"></span></span>
-          <button type="button" class="icon-btn disabled:pointer-events-none disabled:opacity-30" :disabled="pagina === totalPaginas()" @click="irA(pagina + 1)" aria-label="Página siguiente">
-            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
-          </button>
-        </div>
-      </div>
-    </div>
   </div>
 
   <!-- Detalle de un movimiento -->

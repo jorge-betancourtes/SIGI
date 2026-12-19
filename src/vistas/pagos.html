@@ -45,13 +45,34 @@
       <button type="button" class="btn-secondary mt-3 sm:w-auto" @click="cargar()">Reintentar</button>
     </div>
 
+    <!-- Paginación (arriba, para no bajar hasta el final) -->
+    <div class="tabla-pie" x-show="!cargando && !errorCarga && filasTabla.length > 0" x-cloak>
+      <p class="text-sm text-neutral-400">
+        <span x-text="desde()"></span>–<span x-text="hasta()"></span> de <span x-text="filasTabla.length"></span>
+      </p>
+      <div class="flex flex-wrap items-center gap-3">
+        <select class="input w-auto py-1.5 text-sm" x-model.number="tamano" @change="cambiarTamano()" aria-label="Filas por página">
+          <template x-for="n in tamanos" :key="n"><option :value="n" x-text="n + ' por página'"></option></template>
+        </select>
+        <div class="flex items-center gap-1" x-show="totalPaginas() > 1">
+          <button type="button" class="icon-btn disabled:pointer-events-none disabled:opacity-30" :disabled="paginaActual() === 1" @click="irA(paginaActual() - 1)" aria-label="Página anterior">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>
+          </button>
+          <span class="min-w-[6.5rem] text-center text-sm">Página <span x-text="paginaActual()"></span> de <span x-text="totalPaginas()"></span></span>
+          <button type="button" class="icon-btn disabled:pointer-events-none disabled:opacity-30" :disabled="paginaActual() === totalPaginas()" @click="irA(paginaActual() + 1)" aria-label="Página siguiente">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+
     <!-- Por cobrar: toda la fila es el botón de cobrar -->
     <template x-if="vista === 'pendientes' && !cargando && !errorCarga">
       <div>
         <p x-show="pendientesFiltrados.length === 0" class="p-6 text-center text-sm text-neutral-400"
            x-text="pendientes.length === 0 ? 'Todo al corriente: no hay rentas por cobrar.' : 'Sin resultados.'"></p>
         <!-- Escritorio: tabla -->
-        <div class="hidden overflow-x-auto md:block" x-show="filasTabla.length > 0">
+        <div class="tabla-scroll hidden md:block" x-show="filasTabla.length > 0">
           <table class="tabla">
             <thead>
               <tr>
@@ -130,7 +151,7 @@
         <p x-show="filtrados.length === 0" class="p-6 text-center text-sm text-neutral-400"
            x-text="lista.length === 0 ? (filtroMes ? 'No hay pagos en este mes.' : 'Aún no hay pagos registrados.') : 'Sin resultados.'"></p>
         <!-- Escritorio: tabla -->
-        <div class="hidden overflow-x-auto md:block" x-show="filasTabla.length > 0">
+        <div class="tabla-scroll hidden md:block" x-show="filasTabla.length > 0">
           <table class="tabla">
             <thead>
               <tr>
@@ -194,26 +215,6 @@
       </div>
     </template>
 
-    <!-- Paginación -->
-    <div class="tabla-pie" x-show="!cargando && !errorCarga && filasTabla.length > 0" x-cloak>
-      <p class="text-sm text-neutral-400">
-        <span x-text="desde()"></span>–<span x-text="hasta()"></span> de <span x-text="filasTabla.length"></span>
-      </p>
-      <div class="flex flex-wrap items-center gap-3">
-        <select class="input w-auto py-1.5 text-sm" x-model.number="tamano" @change="cambiarTamano()" aria-label="Filas por página">
-          <template x-for="n in tamanos" :key="n"><option :value="n" x-text="n + ' por página'"></option></template>
-        </select>
-        <div class="flex items-center gap-1" x-show="totalPaginas() > 1">
-          <button type="button" class="icon-btn disabled:pointer-events-none disabled:opacity-30" :disabled="paginaActual() === 1" @click="irA(paginaActual() - 1)" aria-label="Página anterior">
-            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>
-          </button>
-          <span class="min-w-[6.5rem] text-center text-sm">Página <span x-text="paginaActual()"></span> de <span x-text="totalPaginas()"></span></span>
-          <button type="button" class="icon-btn disabled:pointer-events-none disabled:opacity-30" :disabled="paginaActual() === totalPaginas()" @click="irA(paginaActual() + 1)" aria-label="Página siguiente">
-            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
-          </button>
-        </div>
-      </div>
-    </div>
   </div>
 
   <!-- Aviso -->
@@ -228,7 +229,7 @@
     <form class="modal-panel" @submit.prevent="guardar()" novalidate autocomplete="off">
 
       <div class="modal-header">
-        <h3 id="pag-titulo" class="text-lg font-semibold">Registrar pago</h3>
+        <h3 id="pag-titulo" class="text-lg font-semibold" x-text="editandoId ? 'Editar pago' : 'Registrar pago'"></h3>
         <button type="button" class="icon-btn -mr-2" @click="cerrar()" aria-label="Cerrar">
           <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
             <path d="M6 6l12 12M18 6L6 18" />
@@ -238,14 +239,15 @@
 
       <div class="modal-body">
 
-        <p class="text-sm text-neutral-400">Los campos marcados con <span class="font-semibold text-white">*</span> son obligatorios; el resto es opcional. Al guardar se genera el recibo.</p>
+        <p class="text-sm text-neutral-400">Los campos marcados con <span class="font-semibold text-white">*</span> son obligatorios; el resto es opcional. <span x-text="editandoId ? 'Al guardar se actualiza el recibo y cambia su código de control.' : 'Al guardar se genera el recibo.'"></span></p>
 
         <section class="form-section">
           <h4 class="section-title">Contrato</h4>
           <div class="form-grid">
             <div class="col-full">
               <label for="pag-contrato" class="label req">Arrendatario y unidad</label>
-              <select id="pag-contrato" class="input" x-model="form.contrato_id" @change="contratoElegido()"
+              <p x-show="editandoId" x-cloak class="input cursor-default" x-text="editandoEtiqueta"></p>
+              <select id="pag-contrato" class="input" x-show="!editandoId" x-model="form.contrato_id" @change="contratoElegido()"
                       :aria-invalid="!!errores.contrato_id">
                 <option value="">Selecciona…</option>
                 <template x-for="c in contratosActivos" :key="c.id">
@@ -253,7 +255,7 @@
                 </template>
               </select>
               <p class="field-error" x-show="errores.contrato_id" x-cloak x-text="errores.contrato_id"></p>
-              <p class="field-hint" x-show="!errores.contrato_id && contratoForm" x-cloak>
+              <p class="field-hint" x-show="!editandoId && !errores.contrato_id && contratoForm" x-cloak>
                 <span x-text="moneda(contratoForm?.monto_renta) + ' · ' + frecuenciaEtiqueta(contratoForm?.frecuencia_pago)"></span>
                 · Pagado hasta <span x-text="fecha(contratoForm?.cubierto_hasta)"></span>
               </p>
@@ -327,7 +329,7 @@
           <div class="acciones-form-der">
             <button type="button" class="btn-secondary" @click="cerrar()">Cancelar</button>
             <button type="submit" class="btn-primary" :disabled="guardando">
-              <span x-text="guardando ? 'Guardando…' : 'Guardar y generar recibo'"></span>
+              <span x-text="guardando ? 'Guardando…' : (editandoId ? 'Guardar cambios' : 'Guardar y generar recibo')"></span>
             </button>
           </div>
         </div>
@@ -424,34 +426,8 @@
                 </div>
               </dl>
 
-              <!-- Firma y sello -->
-              <div class="mt-8 flex items-end justify-between gap-4">
-                <div class="w-3/5 text-center text-sm">
-                  <div class="h-10"></div>
-                  <div class="border-t border-neutral-500 pt-2">
-                    <p class="font-medium" x-text="propietariosRecibo.length ? propietariosRecibo.join(' y ') : 'Recibió'"></p>
-                    <p class="text-xs text-neutral-500">Firma de quien recibe</p>
-                  </div>
-                </div>
-
-                <svg viewBox="0 0 120 120" class="h-24 w-24 shrink-0" aria-hidden="true">
-                  <defs>
-                    <path id="rec-sello-arco" d="M60,60 m-45,0 a45,45 0 1,1 90,0 a45,45 0 1,1 -90,0" />
-                  </defs>
-                  <circle cx="60" cy="60" r="57" fill="none" stroke="#404040" stroke-width="2" />
-                  <circle cx="60" cy="60" r="31" fill="none" stroke="#404040" stroke-width="1" />
-                  <text font-size="7.4" font-weight="700" letter-spacing="1" fill="#404040">
-                    <textPath href="#rec-sello-arco">SISTEMA INTEGRAL DE GESTIÓN INMOBILIARIA ·</textPath>
-                  </text>
-                  <text x="60" y="52" text-anchor="middle" font-size="7" letter-spacing="2" fill="#525252">ORIGINAL</text>
-                  <text x="60" y="68" text-anchor="middle" font-size="14" font-weight="700" fill="#262626"
-                        x-text="recibo.folio.replace('R-', '')"></text>
-                  <text x="60" y="79" text-anchor="middle" font-size="5.5" letter-spacing="1.5" fill="#525252">FOLIO</text>
-                </svg>
-              </div>
-
               <!-- Verificación -->
-              <div class="mt-6 flex items-center gap-4 border-t border-neutral-400 pt-4">
+              <div class="mt-8 flex items-center gap-4 border-t border-neutral-400 pt-4">
                 <div x-show="qrSvg" class="recibo-qr h-24 w-24 shrink-0" x-html="qrSvg"></div>
                 <div class="min-w-0 text-xs leading-relaxed text-neutral-600">
                   <p class="uppercase tracking-widest text-neutral-500">Código de control</p>
@@ -471,7 +447,7 @@
                 Este documento es un recibo de pago de renta. No es un comprobante fiscal ni una factura (CFDI).
               </p>
               <p class="mt-2 text-center text-[11px] text-neutral-500">
-                Emitido el <span x-text="fechaLarga((recibo.fechaEmision ?? recibo.fecha_pago).slice(0, 10))"></span>
+                Emitido el <span x-text="fechaLarga(emisionISO(recibo))"></span>
                 · Impreso el <span x-text="impresoEn"></span>
               </p>
 
@@ -493,6 +469,12 @@
             <button type="button" class="btn-secondary sm:w-auto" @click="cerrarRecibo()">Cerrar</button>
             <button type="button" class="btn-primary sm:w-auto" @click="imprimir()">Imprimir</button>
           </div>
+          <button type="button" class="btn-secondary sm:order-1 sm:w-auto" @click="editar(recibo)">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4" />
+            </svg>
+            Editar pago
+          </button>
           <button type="button" class="btn-secondary sm:order-1 sm:w-auto" @click="pedirEliminar()">
             <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 002 2h6a2 2 0 002-2l1-12M9 7V4h6v3" />

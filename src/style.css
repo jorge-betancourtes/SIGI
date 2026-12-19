@@ -122,7 +122,14 @@
     @apply hidden 2xl:table-cell;
   }
   .tabla-pie {
-    @apply flex flex-wrap items-center justify-between gap-3 border-t border-white/10 px-4 py-3;
+    @apply flex flex-wrap items-center justify-between gap-3 border-b border-white/10 px-4 py-3;
+  }
+  /* La tabla no crece sin límite: hace scroll y el encabezado se queda fijo */
+  .tabla-scroll {
+    @apply max-h-[calc(100vh-22rem)] min-h-72 overflow-auto;
+  }
+  .tabla-scroll .tabla thead th {
+    @apply sticky top-0 z-10 bg-neutral-800;
   }
   .badge {
     @apply inline-flex items-center rounded-full bg-white/10 px-2 py-0.5 text-xs font-medium text-neutral-300;

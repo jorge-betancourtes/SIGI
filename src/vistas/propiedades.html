@@ -1,107 +1,122 @@
-<section x-data="propiedades">
-  <div class="flex flex-wrap items-center justify-between gap-3">
-    <div>
-      <h2 class="text-2xl font-semibold tracking-tight sm:text-3xl">
-        Propiedades
-      </h2>
-      <p class="mt-1 text-sm text-neutral-400" x-text="resumen"></p>
+<section x-data="bitacora">
+  <div>
+    <h2 class="text-2xl font-semibold tracking-tight sm:text-3xl">Bitácora</h2>
+    <p class="mt-1 text-sm text-neutral-400">Quién hizo qué y cuándo. Es de solo lectura: nadie puede editarla ni borrarla.</p>
+  </div>
+
+  <!-- Filtros -->
+  <div class="mt-5 space-y-3 2xl:flex 2xl:items-center 2xl:gap-3 2xl:space-y-0">
+    <input type="search" class="input 2xl:flex-1" placeholder="Buscar nombre, monto o folio…" x-model="filtro.texto" aria-label="Buscar" />
+
+    <div class="grid grid-cols-2 gap-3 lg:grid-cols-4 2xl:w-[48rem] 2xl:shrink-0">
+      <select class="input" x-model="filtro.periodo" @change="aplicar()" aria-label="Periodo">
+        <template x-for="p in periodos" :key="p.valor">
+          <option :value="p.valor" x-text="p.etiqueta"></option>
+        </template>
+      </select>
+
+      <select class="input" x-model="filtro.tabla" @change="aplicar()" aria-label="Sección">
+        <option value="">Secciones</option>
+        <template x-for="e in entidades" :key="e.valor">
+          <option :value="e.valor" x-text="e.etiqueta"></option>
+        </template>
+      </select>
+
+      <select class="input" x-model="filtro.accion" @change="aplicar()" aria-label="Acción">
+        <option value="">Acciones</option>
+        <option value="INSERT">Altas</option>
+        <option value="UPDATE">Cambios</option>
+        <option value="DELETE">Eliminaciones</option>
+      </select>
+
+      <select class="input" x-model="filtro.usuario" @change="aplicar()" aria-label="Usuario">
+        <option value="">Usuarios</option>
+        <template x-for="u in usuarios" :key="u.id">
+          <option :value="u.id" x-text="u.nombre"></option>
+        </template>
+        <template x-if="hayPanel"><option value="sql">Panel de Supabase (SQL)</option></template>
+      </select>
     </div>
-    <button type="button" class="btn-primary sm:w-auto" @click="nueva()">
-      <svg
-        xmlns="http://www.w3.org/2000/svg"
-        class="h-4 w-4"
-        fill="none"
-        viewBox="0 0 24 24"
-        stroke="currentColor"
-        stroke-width="2"
-        stroke-linecap="round"
-        aria-hidden="true"
-      >
-        <path d="M12 5v14M5 12h14" />
-      </svg>
-      Nueva propiedad
-    </button>
+
+    <div class="flex items-center justify-between gap-3 text-sm text-neutral-400" x-show="!cargando">
+      <span x-text="total === 1 ? '1 movimiento' : total + ' movimientos'"></span>
+      <button type="button" class="text-neutral-300 underline underline-offset-2 hover:text-white" x-show="hayFiltros" x-cloak @click="limpiarFiltros()">Quitar filtros</button>
+    </div>
   </div>
 
-  <div class="mt-6 flex flex-col gap-3 sm:flex-row">
-    <input
-      type="search"
-      class="input sm:flex-1"
-      x-model="busqueda"
-      autocomplete="off"
-      placeholder="Buscar por nombre, dirección, ciudad o propietario"
-      aria-label="Buscar propiedades"
-    />
-    <select
-      class="input sm:w-44"
-      x-model="filtro"
-      aria-label="Filtrar por estado"
-    >
-      <option value="activas">Activas</option>
-      <option value="archivadas">Archivadas</option>
-      <option value="todas">Todas</option>
-    </select>
+  <p x-show="cargando" class="mt-8 text-center text-sm text-neutral-400">Cargando…</p>
+
+  <div x-show="errorCarga" x-cloak class="panel mt-6 p-6 text-center">
+    <p class="text-sm text-neutral-300" x-text="errorCarga"></p>
+    <button type="button" class="btn-secondary mt-3 sm:w-auto" @click="aplicar()">Reintentar</button>
   </div>
 
-  <div class="panel mt-4">
-    <p x-show="cargando" class="p-6 text-center text-sm text-neutral-400">
-      Cargando…
+  <div x-show="!cargando && !errorCarga && movimientos.length === 0" x-cloak class="panel mt-6 p-8 text-center">
+    <p class="text-sm text-neutral-400">No hay movimientos con estos filtros.</p>
+  </div>
+
+  <!-- Movimientos -->
+  <div class="panel mt-4" x-show="!cargando && !errorCarga && movimientos.length > 0">
+
+  <!-- Paginación (arriba, para no bajar hasta el final) -->
+  <div class="tabla-pie">
+    <p class="text-sm text-neutral-400">
+      <span x-text="desde()"></span>–<span x-text="hasta()"></span> de <span x-text="total"></span>
     </p>
-
-    <div x-show="errorCarga" x-cloak class="p-6 text-center">
-      <p class="text-sm text-neutral-300" x-text="errorCarga"></p>
-      <button
-        type="button"
-        class="btn-secondary mt-3 sm:w-auto"
-        @click="cargar()"
-      >
-        Reintentar
-      </button>
+    <div class="flex flex-wrap items-center gap-3">
+      <select class="input w-auto py-1.5 text-sm" x-model.number="tamano" @change="cambiarTamano()" aria-label="Filas por página">
+        <template x-for="n in tamanos" :key="n"><option :value="n" x-text="n + ' por página'"></option></template>
+      </select>
+      <div class="flex items-center gap-1" x-show="totalPaginas() > 1">
+        <button type="button" class="icon-btn disabled:pointer-events-none disabled:opacity-30" :disabled="pagina === 1" @click="irA(pagina - 1)" aria-label="Página anterior">
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>
+        </button>
+        <span class="min-w-[6.5rem] text-center text-sm">Página <span x-text="pagina"></span> de <span x-text="totalPaginas()"></span></span>
+        <button type="button" class="icon-btn disabled:pointer-events-none disabled:opacity-30" :disabled="pagina === totalPaginas()" @click="irA(pagina + 1)" aria-label="Página siguiente">
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+        </button>
+      </div>
     </div>
-
-    <p
-      x-show="!cargando && !errorCarga && filtradas.length === 0"
-      x-cloak
-      class="p-6 text-center text-sm text-neutral-400"
-      x-text="lista.length === 0 ? 'Aún no hay propiedades. Agrega la primera.' : 'Sin resultados.'"
-    ></p>
+  </div>
 
     <!-- Escritorio: tabla -->
-    <div class="hidden overflow-x-auto md:block" x-show="!cargando && !errorCarga && filasTabla.length > 0">
+    <div class="tabla-scroll hidden md:block">
       <table class="tabla">
         <thead>
           <tr>
-            <template x-for="c in columnas" :key="c.col || c.etiqueta">
-              <th scope="col" :aria-sort="ariaOrden(c.col)" :class="[c.clase, c.ocultar]">
-                <template x-if="c.col">
-                  <button type="button" class="th-btn" @click="ordenarPor(c.col)">
-                    <span x-text="c.etiqueta"></span>
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                      <path d="M8 10l4-4 4 4" :class="orden?.col === c.col && orden.dir === 'asc' ? '' : 'opacity-25'" />
-                      <path d="M8 14l4 4 4-4" :class="orden?.col === c.col && orden.dir === 'desc' ? '' : 'opacity-25'" />
-                    </svg>
-                  </button>
-                </template>
-                <template x-if="!c.col"><span class="sr-only" x-text="c.etiqueta"></span></template>
-              </th>
-            </template>
+            <th scope="col" :aria-sort="masRecientesPrimero ? 'descending' : 'ascending'">
+              <button type="button" class="th-btn" @click="alternarOrden()">
+                <span>Fecha</span>
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M8 10l4-4 4 4" :class="masRecientesPrimero ? 'opacity-25' : ''" />
+                  <path d="M8 14l4 4 4-4" :class="masRecientesPrimero ? '' : 'opacity-25'" />
+                </svg>
+              </button>
+            </th>
+            <th scope="col"><span class="block py-2.5">Acción</span></th>
+            <th scope="col"><span class="block py-2.5">Sección</span></th>
+            <th scope="col"><span class="block py-2.5">Detalle</span></th>
+            <th scope="col" class="col-xl"><span class="block py-2.5">Usuario</span></th>
           </tr>
         </thead>
         <tbody>
-          <template x-for="p in visibles()" :key="p.id">
-            <tr tabindex="0" @click="editar(p)" @keydown.enter="editar(p)">
-            <td>
-              <div class="flex items-center gap-3">
-                <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white/10">
-                  <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21V4h10v17M14 9h6v12M2 21h20M8 8h2M8 12h2M8 16h2" /></svg>
+          <template x-for="m in movimientos" :key="m.id">
+            <tr tabindex="0" @click="abrir(m)" @keydown.enter="abrir(m)">
+              <td class="whitespace-nowrap">
+                <span class="block" x-text="dia(m)"></span>
+                <span class="block text-xs text-neutral-500" x-text="hora(m)"></span>
+              </td>
+              <td>
+                <span class="badge" :class="m.accion === 'DELETE' ? 'bg-white! text-neutral-900!' : ''" x-text="accionEtiqueta(m)"></span>
+              </td>
+              <td class="whitespace-nowrap text-neutral-300" x-text="entidadEtiqueta(m)"></td>
+              <td>
+                <span class="flex items-center gap-2">
+                  <span class="line-clamp-2 max-w-[30rem] [overflow-wrap:anywhere]" x-text="m.resumen || titulo(m)"></span>
+                  <span class="badge shrink-0" x-show="esImportante(m)" x-cloak>Importante</span>
                 </span>
-                <span class="block max-w-[15rem] truncate font-medium" :class="p.activa ? '' : 'text-neutral-500'" x-text="p.nombre"></span>
-              </div>
-            </td>
-            <td><span class="block max-w-[16rem] truncate text-neutral-300" x-text="[p.colonia, p.municipio].filter(Boolean).join(', ') || '—'"></span></td>
-            <td class="col-xl"><span class="block max-w-[16rem] truncate text-neutral-300" x-text="p.ligados.map((d) => d.nombre).join(' y ') || '—'"></span></td>
-            <td class="whitespace-nowrap text-neutral-300" x-text="ocupacion(p)"></td>
-            <td><span class="badge" :class="p.activa ? '' : 'badge-muted'" x-text="p.activa ? 'Activa' : 'Archivada'"></span></td>
+              </td>
+              <td class="col-xl"><span class="block max-w-[14rem] truncate text-neutral-300" x-text="quien(m)"></span></td>
             </tr>
           </template>
         </tbody>
@@ -109,492 +124,97 @@
     </div>
 
     <!-- Teléfono: lista compacta -->
-    <ul x-show="!cargando && !errorCarga" class="divide-y divide-white/10 md:hidden">
-      <template x-for="p in visibles()" :key="p.id">
+    <ul class="divide-y divide-white/10 md:hidden">
+      <template x-for="m in movimientos" :key="m.id">
         <li>
-          <button type="button" class="list-row" @click="editar(p)">
-            <span
-              class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-white/10"
-            >
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                class="h-5 w-5"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-                stroke-width="1.75"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
-              >
-                <path d="M4 21V4h10v17M14 9h6v12M2 21h20M8 8h2M8 12h2M8 16h2" />
-              </svg>
-            </span>
+          <button type="button" class="list-row items-start" @click="abrir(m)" aria-haspopup="dialog">
             <span class="min-w-0 flex-1">
-              <span
-                class="block truncate font-medium"
-                :class="p.activa ? '' : 'text-neutral-500'"
-                x-text="p.nombre"
-              ></span>
-              <span
-                class="block truncate text-sm text-neutral-400"
-                x-text="subtitulo(p)"
-              ></span>
+              <span class="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <span class="text-sm font-medium" x-text="titulo(m)"></span>
+                <span class="badge" x-show="esImportante(m)" x-cloak>Importante</span>
+              </span>
+              <span class="mt-0.5 block text-sm text-neutral-300 [overflow-wrap:anywhere]" x-show="m.resumen" x-text="m.resumen"></span>
+              <span class="mt-0.5 block text-xs text-neutral-400" x-text="quien(m)"></span>
             </span>
-            <span class="flex shrink-0 flex-col items-end gap-1">
-              <span class="badge" x-text="ocupacion(p)"></span>
-              <span x-show="!p.activa" class="badge badge-muted"
-                >Archivada</span
-              >
+            <span class="shrink-0 text-right text-xs text-neutral-400">
+              <span class="block" x-text="dia(m)"></span>
+              <span class="block" x-text="hora(m)"></span>
             </span>
           </button>
         </li>
       </template>
     </ul>
 
-    <!-- Paginación -->
-    <div class="tabla-pie" x-show="!cargando && !errorCarga && filasTabla.length > 0" x-cloak>
-      <p class="text-sm text-neutral-400">
-        <span x-text="desde()"></span>–<span x-text="hasta()"></span> de <span x-text="filasTabla.length"></span>
-      </p>
-      <div class="flex flex-wrap items-center gap-3">
-        <select class="input w-auto py-1.5 text-sm" x-model.number="tamano" @change="cambiarTamano()" aria-label="Filas por página">
-          <template x-for="n in tamanos" :key="n"><option :value="n" x-text="n + ' por página'"></option></template>
-        </select>
-        <div class="flex items-center gap-1" x-show="totalPaginas() > 1">
-          <button type="button" class="icon-btn disabled:pointer-events-none disabled:opacity-30" :disabled="paginaActual() === 1" @click="irA(paginaActual() - 1)" aria-label="Página anterior">
-            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>
-          </button>
-          <span class="min-w-[6.5rem] text-center text-sm">Página <span x-text="paginaActual()"></span> de <span x-text="totalPaginas()"></span></span>
-          <button type="button" class="icon-btn disabled:pointer-events-none disabled:opacity-30" :disabled="paginaActual() === totalPaginas()" @click="irA(paginaActual() + 1)" aria-label="Página siguiente">
-            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
-          </button>
-        </div>
-      </div>
-    </div>
   </div>
 
-  <!-- Aviso -->
-  <div
-    x-show="aviso"
-    x-cloak
-    x-transition.opacity
-    role="status"
-    x-text="aviso"
-    class="toast"
-  ></div>
-
-  <!-- Formulario: hoja inferior en móvil, diálogo centrado en pantallas grandes -->
-  <div
-    x-show="modal"
-    x-cloak
-    class="modal"
-    role="dialog"
-    aria-modal="true"
-    aria-labelledby="prop-titulo"
-    @keydown.escape.window="cerrar()"
-  >
+  <!-- Detalle de un movimiento -->
+  <div x-show="seleccionado" x-cloak class="modal"
+       role="dialog" aria-modal="true" aria-labelledby="bit-titulo"
+       @keydown.escape.window="cerrar()">
     <div class="modal-fondo" @click="cerrar()"></div>
 
-    <form
-      class="modal-panel"
-      @submit.prevent="guardar()"
-      novalidate
-      autocomplete="off"
-    >
-      <div class="modal-header">
-        <h3
-          id="prop-titulo"
-          class="text-lg font-semibold"
-          x-text="editandoId ? 'Editar propiedad' : 'Nueva propiedad'"
-        ></h3>
-        <button
-          type="button"
-          class="icon-btn -mr-2"
-          @click="cerrar()"
-          aria-label="Cerrar"
-        >
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            class="h-5 w-5"
-            fill="none"
-            viewBox="0 0 24 24"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            aria-hidden="true"
-          >
-            <path d="M6 6l12 12M18 6L6 18" />
-          </svg>
-        </button>
-      </div>
-
-      <div class="modal-body">
-        <p class="text-sm text-neutral-400">
-          Los campos marcados con
-          <span class="font-semibold text-white">*</span> son obligatorios; el
-          resto es opcional.
-        </p>
-
-        <!-- Propietarios (uno o varios) -->
-        <section class="form-section">
-          <h4 class="section-title">Propietarios</h4>
-
-          <div
-            role="group"
-            tabindex="-1"
-            aria-labelledby="prop-duenos-label"
-            :aria-invalid="!!errores.duenos"
-            class="space-y-2"
-          >
-            <p id="prop-duenos-label" class="label req">
-              Dueños de la propiedad
-            </p>
-
-            <p
-              x-show="form.duenos.length === 0"
-              x-cloak
-              class="rounded-lg bg-neutral-800 px-3 py-3 text-sm text-neutral-300"
-            >
-              Aún no hay propietarios activos. Da de alta el primero en
-              <a
-                href="#/propietarios"
-                class="underline underline-offset-2 hover:text-white"
-                >Propietarios</a
-              >.
-            </p>
-
-            <template x-for="d in form.duenos" :key="d.id">
-              <div class="dueno-row">
-                <label class="dueno-check">
-                  <input type="checkbox" class="check" x-model="d.sel" />
-                  <span class="truncate" x-text="d.nombre"></span>
-                </label>
-                <div class="dueno-pct" x-show="d.sel" x-cloak>
-                  <input
-                    type="text"
-                    inputmode="decimal"
-                    class="input"
-                    x-model="d.porcentaje"
-                    placeholder="% opcional"
-                    :aria-label="'Porcentaje de ' + d.nombre"
-                  />
-                </div>
+    <div class="modal-panel">
+      <template x-if="seleccionado">
+        <div class="flex min-h-0 flex-1 flex-col">
+          <div class="modal-header">
+            <div class="flex min-w-0 items-center gap-3">
+              <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/10 text-lg font-semibold"
+                    x-text="seleccionado.accion === 'INSERT' ? '+' : seleccionado.accion === 'DELETE' ? '×' : '✎'" aria-hidden="true"></span>
+              <div class="min-w-0">
+                <h3 id="bit-titulo" class="text-lg font-semibold leading-tight" x-text="titulo(seleccionado)"></h3>
+                <p class="mt-0.5 text-sm text-neutral-400" x-text="fechaCompleta(seleccionado)"></p>
               </div>
-            </template>
-
-            <p
-              class="field-error"
-              x-show="errores.duenos"
-              x-cloak
-              x-text="errores.duenos"
-            ></p>
-            <p class="field-hint" x-show="!errores.duenos">
-              Puedes elegir a varios. El porcentaje es opcional; si lo capturas,
-              deben sumar 100.
-            </p>
-          </div>
-        </section>
-
-        <!-- Datos generales -->
-        <section class="form-section">
-          <h4 class="section-title">Datos generales</h4>
-          <div class="form-grid">
-            <div class="col-full">
-              <label for="prop-nombre" class="label req"
-                >Nombre de la propiedad</label
-              >
-              <input
-                id="prop-nombre"
-                class="input"
-                x-model="form.nombre"
-                placeholder="Ej. Edificio Centro"
-                :aria-invalid="!!errores.nombre"
-              />
-              <p
-                class="field-error"
-                x-show="errores.nombre"
-                x-cloak
-                x-text="errores.nombre"
-              ></p>
             </div>
-
-            <div>
-              <label for="prop-niveles" class="label opt">Niveles</label>
-              <input
-                id="prop-niveles"
-                type="number"
-                inputmode="numeric"
-                min="1"
-                max="99"
-                class="input"
-                x-model="form.niveles"
-                :aria-invalid="!!errores.niveles"
-              />
-              <p
-                class="field-error"
-                x-show="errores.niveles"
-                x-cloak
-                x-text="errores.niveles"
-              ></p>
-              <p class="field-hint" x-show="!errores.niveles">
-                Pisos del inmueble
-              </p>
-            </div>
-          </div>
-        </section>
-
-        <!-- Ubicación -->
-        <section class="form-section">
-          <h4 class="section-title">Ubicación</h4>
-          <div class="form-grid">
-            <div class="col-full">
-              <label for="prop-direccion" class="label req"
-                >Calle y número</label
-              >
-              <input
-                id="prop-direccion"
-                class="input"
-                x-model="form.direccion"
-                placeholder="Ej. Av. México 123"
-                :aria-invalid="!!errores.direccion"
-              />
-              <p
-                class="field-error"
-                x-show="errores.direccion"
-                x-cloak
-                x-text="errores.direccion"
-              ></p>
-            </div>
-
-            <div class="col-full">
-              <label for="prop-entre" class="label opt">Entre calles</label>
-              <input
-                id="prop-entre"
-                class="input"
-                x-model="form.entre_calles"
-                placeholder="Ej. Entre Zacatecas y Durango"
-              />
-            </div>
-
-            <div>
-              <label for="prop-cp" class="label req">Código postal</label>
-              <input
-                id="prop-cp"
-                class="input"
-                inputmode="numeric"
-                maxlength="5"
-                x-model="form.codigo_postal"
-                @input="cpEscrito($event)"
-                placeholder="5 dígitos"
-                :aria-invalid="!!errores.codigo_postal"
-              />
-              <p
-                class="field-error"
-                x-show="errores.codigo_postal"
-                x-cloak
-                x-text="errores.codigo_postal"
-              ></p>
-              <p
-                class="field-hint"
-                x-show="!errores.codigo_postal"
-                x-text="mensajeCp"
-              ></p>
-            </div>
-
-            <div
-              class="relative"
-              x-data="{ }"
-              @click.outside="coloniaAbierta = false"
-            >
-              <label for="prop-colonia" class="label req">Colonia</label>
-              <input
-                id="prop-colonia"
-                class="input"
-                x-model="form.colonia"
-                autocomplete="off"
-                role="combobox"
-                aria-autocomplete="list"
-                aria-controls="prop-colonia-lista"
-                :aria-expanded="coloniaAbierta"
-                placeholder="Elige o escribe"
-                :aria-invalid="!!errores.colonia"
-                @focus="coloniaAbierta = coloniasCp.length > 0"
-                @input="coloniaAbierta = coloniasCp.length > 0"
-                @keydown.escape="coloniaAbierta = false"
-                @keydown.down.prevent="coloniaAbierta = coloniasCp.length > 0"
-              />
-
-              <ul
-                x-show="coloniaAbierta && coloniasFiltradas.length > 0"
-                x-cloak
-                id="prop-colonia-lista"
-                role="listbox"
-                x-transition.opacity.duration.100ms
-                class="combo-lista"
-              >
-                <template x-for="c in coloniasFiltradas" :key="c">
-                  <li
-                    role="option"
-                    class="combo-opcion"
-                    @mousedown.prevent="elegirColonia(c)"
-                    x-text="c"
-                  ></li>
-                </template>
-              </ul>
-
-              <p
-                class="field-error"
-                x-show="errores.colonia"
-                x-cloak
-                x-text="errores.colonia"
-              ></p>
-              <p
-                class="field-hint"
-                x-show="!errores.colonia && ayudaColonia"
-                x-cloak
-                x-text="ayudaColonia"
-              ></p>
-            </div>
-
-            <div>
-              <label for="prop-municipio" class="label req"
-                >Municipio o alcaldía</label
-              >
-              <input
-                id="prop-municipio"
-                class="input"
-                x-model="form.municipio"
-                :aria-invalid="!!errores.municipio"
-              />
-              <p
-                class="field-error"
-                x-show="errores.municipio"
-                x-cloak
-                x-text="errores.municipio"
-              ></p>
-            </div>
-
-            <div>
-              <label for="prop-estado" class="label req">Estado</label>
-              <select
-                id="prop-estado"
-                class="input"
-                x-model="form.estado"
-                :aria-invalid="!!errores.estado"
-              >
-                <option value="">Selecciona…</option>
-                <template x-for="e in estados" :key="e">
-                  <option :value="e" x-text="e"></option>
-                </template>
-              </select>
-              <p
-                class="field-error"
-                x-show="errores.estado"
-                x-cloak
-                x-text="errores.estado"
-              ></p>
-            </div>
-          </div>
-        </section>
-
-        <!-- Características -->
-        <section class="form-section">
-          <h4 class="section-title">Características</h4>
-          <div class="form-grid">
-            <div>
-              <label for="prop-terreno" class="label opt">Terreno (m²)</label>
-              <input
-                id="prop-terreno"
-                type="number"
-                inputmode="decimal"
-                min="0"
-                step="0.01"
-                class="input"
-                x-model="form.m2_terreno"
-                :aria-invalid="!!errores.m2_terreno"
-              />
-              <p
-                class="field-error"
-                x-show="errores.m2_terreno"
-                x-cloak
-                x-text="errores.m2_terreno"
-              ></p>
-            </div>
-
-            <div>
-              <label for="prop-construccion" class="label opt"
-                >Construcción (m²)</label
-              >
-              <input
-                id="prop-construccion"
-                type="number"
-                inputmode="decimal"
-                min="0"
-                step="0.01"
-                class="input"
-                x-model="form.m2_construccion"
-                :aria-invalid="!!errores.m2_construccion"
-              />
-              <p
-                class="field-error"
-                x-show="errores.m2_construccion"
-                x-cloak
-                x-text="errores.m2_construccion"
-              ></p>
-            </div>
-
-            <div class="col-full">
-              <label for="prop-avaluo" class="label opt">Avalúo (MXN)</label>
-              <input
-                id="prop-avaluo"
-                type="text"
-                inputmode="decimal"
-                class="input"
-                :value="avaluoTexto"
-                @input="avaluoEscrito($event)"
-                :aria-invalid="!!errores.avaluo"
-                placeholder="Ej. 1,250,000"
-              />
-              <p
-                class="field-error"
-                x-show="errores.avaluo"
-                x-cloak
-                x-text="errores.avaluo"
-              ></p>
-            </div>
-          </div>
-        </section>
-      </div>
-
-      <div class="modal-footer">
-        <p
-          x-show="errorForm"
-          x-cloak
-          role="alert"
-          x-text="errorForm"
-          class="form-error"
-        ></p>
-        <div class="acciones-form">
-          <button
-            type="button"
-            x-show="editandoId"
-            x-cloak
-            class="btn-secondary"
-            :disabled="guardando"
-            @click="alternarActivo()"
-            x-text="activaActual ? 'Archivar' : 'Reactivar'"
-          ></button>
-          <div class="acciones-form-der">
-            <button type="button" class="btn-secondary" @click="cerrar()">
-              Cancelar
+            <button type="button" class="icon-btn -mr-2 shrink-0" @click="cerrar()" aria-label="Cerrar">
+              <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
             </button>
-            <button type="submit" class="btn-primary" :disabled="guardando">
-              <span x-text="guardando ? 'Guardando…' : 'Guardar'"></span>
-            </button>
+          </div>
+
+          <div class="modal-body !space-y-6">
+            
+
+            <!-- Datos -->
+            <section>
+              <h4 class="section-title" x-text="subtituloDetalle(seleccionado)"></h4>
+              <p class="mt-3 text-sm text-neutral-400" x-show="detalle(seleccionado).length === 0">Sin datos para mostrar.</p>
+              <dl class="mt-3 grid gap-x-6 gap-y-4 sm:grid-cols-2">
+                <template x-for="d in detalle(seleccionado)" :key="d.campo">
+                  <div class="min-w-0" :class="d.clave === 'periodo_inicio' ? 'sm:col-start-1' : ''">
+                    <dt class="text-xs text-neutral-400" x-text="d.campo"></dt>
+                    <dd class="mt-0.5 text-sm [overflow-wrap:anywhere]">
+                      <template x-if="d.nota"><span class="text-neutral-300" x-text="d.nota"></span></template>
+                      <template x-if="!d.nota && d.antes !== null">
+                        <span class="flex flex-wrap items-baseline gap-x-2">
+                          <span class="text-neutral-400 line-through" x-text="d.antes"></span>
+                          <span aria-hidden="true">→</span>
+                          <span class="font-medium" x-text="d.despues"></span>
+                        </span>
+                      </template>
+                      <template x-if="!d.nota && d.antes === null"><span class="font-medium" x-text="d.despues"></span></template>
+                    </dd>
+                  </div>
+                </template>
+              </dl>
+            </section>
+
+            <!-- Quién -->
+            <section class="flex items-center gap-3 border-t border-white/10 pt-5">
+              <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/10 text-sm font-semibold uppercase"
+                    x-text="quien(seleccionado).charAt(0)" aria-hidden="true"></span>
+              <div class="min-w-0 text-sm">
+                <p class="text-xs text-neutral-400">Hecho por</p>
+                <p class="truncate font-medium" x-text="quien(seleccionado)"></p>
+                <p class="truncate text-neutral-400" x-show="seleccionado.usuario_email && seleccionado.usuario_email !== quien(seleccionado)" x-text="seleccionado.usuario_email"></p>
+              </div>
+            </section>
+          </div>
+
+          <div class="modal-footer">
+            <div class="flex justify-end">
+              <button type="button" class="btn-secondary sm:w-auto sm:px-6" @click="cerrar()">Cerrar</button>
+            </div>
           </div>
         </div>
-      </div>
-    </form>
+      </template>
+    </div>
   </div>
-</section>
