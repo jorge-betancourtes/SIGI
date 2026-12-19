@@ -1,4 +1,5 @@
 import { supabase } from "./supabase.js";
+import { DIAS_RESPALDO } from "./modulos/respaldo.js";
 import { hoyISO, sumarDias, diasEntre, finDePeriodo, inicioDeMes, sumarMeses } from "./utils.js";
 
 const MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
@@ -23,7 +24,7 @@ export async function cargarAvisos() {
   const hoy = hoyISO();
   const desdeSerie = sumarMeses(hoy, -5);
 
-  const [contr, cob, abiertos, unis, pagos] = await Promise.all([
+  const [contr, cob, abiertos, unis, pagos, resp] = await Promise.all([
     supabase
       .from("contratos")
       .select(
@@ -44,6 +45,7 @@ export async function cargarAvisos() {
         .order("fecha_pago")
         .order("id"),
     ),
+    supabase.from("respaldos").select("fecha").order("fecha", { ascending: false }).limit(1),
   ]);
 
   const error = contr.error ?? cob.error ?? pagos.error;
@@ -123,5 +125,15 @@ export async function cargarAvisos() {
     adeudoTotal: atrasadas.reduce((s, x) => s + x.adeudo, 0),
     porVencer,
     abiertos: abiertos.count ?? 0,
+    respaldo: infoRespaldo(resp),
   };
+
+  
+// Si la tabla de respaldos aún no existe, no se molesta con avisos
+function infoRespaldo(resp) {
+  if (resp.error) return { vencido: false, ultima: null, dias: 0, disponible: false };
+  const ultima = resp.data?.[0]?.fecha ?? null;
+  const dias = ultima ? Math.floor((Date.now() - new Date(ultima).getTime()) / 86400000) : null;
+  return { vencido: ultima === null || dias >= DIAS_RESPALDO, ultima, dias, disponible: true };
+}
 }

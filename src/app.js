@@ -10,6 +10,7 @@ import registrarPagos from './modulos/pagos.js';
 import registrarMantenimientos from './modulos/mantenimientos.js';
 import registrarReportes from './modulos/reportes.js';
 import registrarBitacora from './modulos/bitacora.js';
+import registrarRespaldo from './modulos/respaldo.js';
 import { INFO } from "./info.js";
 import { cargarAvisos, DIAS_AVISO_VENCIMIENTO } from "./avisos.js";
 import { formatoFecha } from "./utils.js";
@@ -35,6 +36,7 @@ const ICONOS = {
     "M14.7 6.3a4 4 0 00-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 005.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z",
   reportes: "M4 20V10M10 20V4M16 20v-8M22 20H2",
   bitacora: "M12 7v5l3 2M3 12a9 9 0 109-9 9 9 0 00-6.4 2.6L3 8M3 3v5h5",
+  respaldo: "M12 3v12m0 0l-4-4m4 4l4-4M5 15v4a2 2 0 002 2h10a2 2 0 002-2v-4",
   acerca: "M12 22a10 10 0 100-20 10 10 0 000 20zM12 16v-5M12 8h.01",
 };
 
@@ -54,6 +56,7 @@ const ITEMS = [
   },
   { id: "reportes", titulo: "Reportes", icono: ICONOS.reportes },
   { id: "bitacora", titulo: "Bitácora", icono: ICONOS.bitacora },
+  { id: "respaldo", titulo: "Respaldo", icono: ICONOS.respaldo },
   { id: "acerca", titulo: "Acerca de", icono: ICONOS.acerca },
 ];
 
@@ -153,6 +156,7 @@ Alpine.data("shell", () => ({
     if (id === "pagos") return this.avisos.atrasadas.length;
     if (id === "contratos") return this.avisos.porVencer.length;
     if (id === "mantenimientos") return this.avisos.abiertos;
+    if (id === "respaldo") return this.avisos.respaldo.vencido ? 1 : 0;
     return 0;
   },
 
@@ -212,5 +216,6 @@ registrarPagos(Alpine);
 registrarMantenimientos(Alpine);
 registrarReportes(Alpine);
 registrarBitacora(Alpine);
+registrarRespaldo(Alpine);
 window.Alpine = Alpine;
 Alpine.start();

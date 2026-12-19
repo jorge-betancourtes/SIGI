@@ -13,21 +13,21 @@
     </button>
   </div>
 
-  <!-- Vista: por cobrar / pagos registrados -->
-  <div class="seg-group mt-6" role="tablist" aria-label="Vista">
-    <button type="button" role="tab" class="seg" :class="vista === 'pendientes' && 'seg-active'"
-            :aria-selected="vista === 'pendientes'" @click="vista = 'pendientes'">
-      Por cobrar
-      <span class="ml-1 text-xs opacity-70" x-show="!cargando" x-text="pendientes.length"></span>
-    </button>
-    <button type="button" role="tab" class="seg" :class="vista === 'pagos' && 'seg-active'"
-            :aria-selected="vista === 'pagos'" @click="vista = 'pagos'">
-      Pagos
-    </button>
-  </div>
+  <!-- Vista (por cobrar / pagos) y filtros en una sola fila -->
+  <div class="mt-6 flex flex-col gap-3 lg:flex-row lg:items-center">
+    <div class="seg-group lg:w-72 lg:shrink-0" role="tablist" aria-label="Vista">
+      <button type="button" role="tab" class="seg" :class="vista === 'pendientes' && 'seg-active'"
+              :aria-selected="vista === 'pendientes'" @click="vista = 'pendientes'">
+        Por cobrar
+        <span class="ml-1 text-xs opacity-70" x-show="!cargando" x-text="pendientes.length"></span>
+      </button>
+      <button type="button" role="tab" class="seg" :class="vista === 'pagos' && 'seg-active'"
+              :aria-selected="vista === 'pagos'" @click="vista = 'pagos'">
+        Pagos
+      </button>
+    </div>
 
-  <div class="mt-4 flex flex-col gap-3 sm:flex-row">
-    <input type="search" class="input min-w-0 sm:flex-1" x-model="busqueda" autocomplete="off"
+    <input type="search" class="input min-w-0 lg:flex-1" x-model="busqueda" autocomplete="off"
            :placeholder="vista === 'pendientes' ? 'Buscar nombre, propiedad o unidad' : 'Buscar nombre, unidad o folio'"
            aria-label="Buscar" />
     <div x-show="vista === 'pagos'" x-cloak class="flex gap-2">

@@ -27,17 +27,17 @@
   </div>
 
   <!-- Filtros -->
-  <div class="mt-4 space-y-3">
-    <input type="search" class="input" x-model="busqueda" autocomplete="off"
+  <div class="mt-4 flex flex-col gap-3 lg:flex-row">
+    <input type="search" class="input lg:flex-1" x-model="busqueda" autocomplete="off"
            placeholder="Buscar descripción, unidad o proveedor" aria-label="Buscar mantenimientos" />
-    <div class="grid grid-cols-2 gap-3">
-      <select class="input min-w-0" x-model="filtroPropiedad" aria-label="Filtrar por propiedad">
+    <div class="grid grid-cols-2 gap-3 lg:contents">
+      <select class="input min-w-0 lg:w-56 lg:shrink-0" x-model="filtroPropiedad" aria-label="Filtrar por propiedad">
         <option value="">Propiedad</option>
         <template x-for="p in propiedades" :key="p.id">
           <option :value="String(p.id)" x-text="p.nombre"></option>
         </template>
       </select>
-      <select class="input min-w-0" x-model="filtroCategoria" aria-label="Filtrar por categoría">
+      <select class="input min-w-0 lg:w-56 lg:shrink-0" x-model="filtroCategoria" aria-label="Filtrar por categoría">
         <option value="">Categoría</option>
         <template x-for="c in categorias" :key="c.valor">
           <option :value="c.valor" x-text="c.etiqueta"></option>

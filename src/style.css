@@ -359,6 +359,62 @@ body.modal-abierto {
     border: 1px solid #bbb;
     break-inside: avoid;
   }
+  /* Hoja del reporte: tablas simples, que se leen bien en papel y en PDF */
+  .hoja-reporte section {
+    margin-top: 14px;
+  }
+  .hoja-reporte h2 {
+    font-size: 13px;
+    font-weight: 700;
+    margin-bottom: 4px;
+    padding-bottom: 2px;
+    border-bottom: 1px solid #111;
+    break-after: avoid;
+  }
+  .hoja-reporte h3 {
+    font-size: 11px;
+    font-weight: 700;
+    margin: 8px 0 3px;
+    break-after: avoid;
+  }
+  .hoja-reporte table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+  .hoja-reporte th {
+    text-align: left;
+    font-weight: 700;
+    padding: 3px 6px;
+    border-bottom: 1px solid #111;
+    white-space: nowrap;
+  }
+  .hoja-reporte td {
+    padding: 3px 6px;
+    border-bottom: 1px solid #ddd;
+    vertical-align: top;
+  }
+  .hoja-reporte tr {
+    break-inside: avoid;
+  }
+  .hoja-reporte thead {
+    display: table-header-group;
+  }
+  .hoja-reporte .num {
+    text-align: right;
+    white-space: nowrap;
+  }
+  .hoja-reporte .nowrap {
+    white-space: nowrap;
+  }
+  .hoja-reporte .nota {
+    font-size: 10px;
+    font-weight: 400;
+  }
+  .hoja-reporte tr.total td {
+    font-weight: 700;
+    border-top: 1px solid #111;
+    border-bottom: 2px solid #111;
+  }
   .reporte-imprimible .barra-ing {
     background: #171717 !important;
   }

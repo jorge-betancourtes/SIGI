@@ -437,6 +437,25 @@ export default function registrarReportes(Alpine) {
       return valor > 0 ? `height:${Math.max(pct, 1.5)}%` : 'height:0';
     },
 
+    // Detalle para el reporte impreso: pagos y gastos del periodo y la propiedad elegidos
+    get pagosDetalle() {
+      const f = this.filtroPropiedad;
+      return this.pagosRaw.filter((p) => (!f || String(p.propiedadId) === f) && p.fecha >= this.desde && p.fecha <= this.hasta);
+    },
+    get gastosDetalle() {
+      const f = this.filtroPropiedad;
+      return this.gastosRaw.filter((g) => (!f || String(g.propiedadId) === f) && g.fecha >= this.desde && g.fecha <= this.hasta);
+    },
+    get totalPagosDetalle() {
+      return this.pagosDetalle.reduce((s, p) => s + p.monto, 0);
+    },
+    get totalGastosDetalle() {
+      return this.gastosDetalle.reduce((s, g) => s + g.costo, 0);
+    },
+    moneda2: (v) => Number(v ?? 0).toLocaleString('es-MX', { style: 'currency', currency: 'MXN' }),
+    fechaCorta2: (iso) => formatoFecha(iso, { day: '2-digit', month: '2-digit', year: 'numeric' }),
+    estadoGasto: (e) => ESTADOS[e] ?? e,
+
     get nombrePropiedadFiltro() {
       return this.propiedades.find((p) => String(p.id) === this.filtroPropiedad)?.nombre ?? 'Todas las propiedades';
     },

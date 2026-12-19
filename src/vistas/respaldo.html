@@ -1,0 +1,58 @@
+<section x-data="respaldo">
+  <div>
+    <h2 class="text-2xl font-semibold tracking-tight sm:text-3xl">Respaldo</h2>
+    <p class="mt-1 text-sm text-neutral-400">Una copia de todos tus datos en un archivo que puedes guardar fuera del sistema.</p>
+  </div>
+
+  <div class="mt-6 grid gap-4 lg:grid-cols-2">
+
+    <div class="panel p-5">
+      <h3 class="section-title">Estado</h3>
+      <p x-show="cargando" class="mt-3 text-sm text-neutral-400">Consultando…</p>
+      <div x-show="!cargando" x-cloak>
+        <p class="mt-3 text-lg font-semibold" x-text="estadoTexto"></p>
+        <p class="mt-1 text-sm" :class="vencido ? 'text-white' : 'text-neutral-400'"
+           x-text="vencido ? 'Conviene hacer uno ahora: se recomienda cada ' + dias + ' días.' : 'Estás al día. Se recomienda uno cada ' + dias + ' días.'"></p>
+        <p class="mt-1 text-xs text-neutral-500" x-show="ultimo" x-text="ultimo ? fechaHora(ultimo.fecha) + ' · ' + ultimo.filas + ' registros' : ''"></p>
+      </div>
+
+      <button type="button" class="btn-primary mt-5 sm:w-auto sm:px-5" :disabled="generando || cargando" @click="generar()">
+        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0l-4-4m4 4l4-4M5 20h14" /></svg>
+        <span x-text="generando ? (progreso || 'Generando…') : 'Descargar respaldo'"></span>
+      </button>
+
+      <p x-show="error" x-cloak role="alert" class="form-error mt-4" x-text="error"></p>
+      <p x-show="exito" x-cloak role="status" class="mt-4 text-sm text-neutral-300" x-text="exito"></p>
+    </div>
+
+    <div class="panel p-5">
+      <h3 class="section-title">Cómo guardarlo</h3>
+      <ul class="mt-3 list-disc space-y-2 pl-5 text-sm text-neutral-400">
+        <li>Se descarga un archivo <span class="text-neutral-200">.zip</span> con un Excel (CSV) por cada tabla.</li>
+        <li>Muévelo a una carpeta <span class="text-neutral-200">privada</span> de tu Google Drive u OneDrive, no a una compartida con enlace.</li>
+        <li>Conserva los últimos respaldos, no solo el más reciente: si algo se borra y no se nota, aún habrá versiones anteriores.</li>
+        <li>Contiene datos personales de arrendatarios y propietarios: no lo envíes por mensajes ni correo.</li>
+      </ul>
+    </div>
+
+    <div class="panel p-5">
+      <h3 class="section-title">Qué incluye</h3>
+      <ul class="mt-3 grid grid-cols-2 gap-x-4 gap-y-1 text-sm text-neutral-300">
+        <template x-for="t in tablas" :key="t[0]"><li x-text="t[1]"></li></template>
+      </ul>
+    </div>
+
+    <div class="panel p-5">
+      <h3 class="section-title">Respaldos hechos</h3>
+      <p x-show="!cargando && historial.length === 0" class="mt-3 text-sm text-neutral-400">Aún no hay respaldos registrados.</p>
+      <ul class="mt-3 divide-y divide-white/10 text-sm" x-show="historial.length > 0">
+        <template x-for="h in historial" :key="h.id">
+          <li class="flex items-center justify-between gap-3 py-2">
+            <span x-text="fechaHora(h.fecha)"></span>
+            <span class="text-xs text-neutral-500" x-text="h.filas + ' registros'"></span>
+          </li>
+        </template>
+      </ul>
+    </div>
+  </div>
+</section>

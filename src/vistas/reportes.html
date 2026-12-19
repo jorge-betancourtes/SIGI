@@ -23,11 +23,6 @@
     </div>
   </div>
 
-  <!-- Solo al imprimir -->
-  <div class="hidden print:block">
-    <p class="text-xl font-bold">Reporte de rentas</p>
-    <p class="text-sm" x-text="periodoTexto + ' · ' + nombrePropiedadFiltro + ' · Generado el ' + hoyTexto"></p>
-  </div>
 
   <!-- Filtros -->
   <div class="no-imprimir mt-5 space-y-3">
@@ -67,7 +62,7 @@
   </div>
 
   <template x-if="!cargando && res">
-    <div class="mt-6" :class="cargandoPeriodo && 'opacity-60 transition'">
+    <div class="mt-6 print:hidden" :class="cargandoPeriodo && 'opacity-60 transition'">
 
       <!-- Indicadores -->
       <div class="grid grid-cols-2 gap-3 lg:grid-cols-3 print:grid-cols-3">
@@ -327,6 +322,190 @@
 
       <p class="mt-6 text-center text-xs text-neutral-500">
         Los ingresos cuentan los pagos por su fecha de cobro. Lo “por cobrar” es una estimación: periodos ya iniciados que no están cubiertos, a la renta actual del contrato.
+      </p>
+    </div>
+  </template>
+
+  <!-- ===== Hoja del reporte: solo se imprime / se guarda como PDF (tablas simples y legibles) ===== -->
+  <template x-if="!cargando && res">
+    <div class="hoja-reporte hidden text-[11px] leading-snug print:block">
+
+      <div class="border-b-2 border-black pb-2">
+        <p class="text-[10px] font-semibold uppercase tracking-[0.2em]">SIGI · Sistema Integral de Gestión Inmobiliaria</p>
+        <h1 class="mt-1 text-2xl font-bold">Reporte de rentas</h1>
+        <p class="mt-0.5 text-sm">
+          <span class="font-semibold" x-text="periodoTexto"></span> · <span x-text="nombrePropiedadFiltro"></span>
+        </p>
+        <p class="text-[10px]">Generado el <span x-text="hoyTexto"></span></p>
+      </div>
+
+      <!-- 1. Resumen -->
+      <section>
+        <h2>Resumen</h2>
+        <table>
+          <tbody>
+            <tr><td>Ingresos <span class="nota" x-text="'(' + (res.nPagos === 1 ? '1 pago' : res.nPagos + ' pagos') + ')'"></span></td><td class="num" x-text="moneda2(res.ingresos)"></td></tr>
+            <tr><td>Gastos de mantenimiento <span class="nota" x-text="'(' + (res.nGastos === 1 ? '1 trabajo' : res.nGastos + ' trabajos') + ')'"></span></td><td class="num" x-text="moneda2(res.gastos)"></td></tr>
+            <tr class="total"><td>Neto (ingresos menos gastos)</td><td class="num" x-text="moneda2(res.neto)"></td></tr>
+            <tr><td>Ocupación</td><td class="num" x-text="res.ocupacion.total ? res.ocupacion.ocupadas + ' de ' + res.ocupacion.total + ' unidades rentadas (' + pct0(res.ocupacion.pct) + ')' : '—'"></td></tr>
+            <tr><td>Por cobrar a la fecha <span class="nota">(estimado)</span></td><td class="num" x-text="moneda2(res.cobranza.adeudo) + ' · ' + (res.cobranza.n === 1 ? '1 contrato' : res.cobranza.n + ' contratos')"></td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <!-- 2. Por periodo -->
+      <section x-show="res.serie.some(c => c.ingresos > 0 || c.gastos > 0)">
+        <h2>Ingresos y gastos por periodo</h2>
+        <table>
+          <thead><tr><th>Periodo</th><th class="num">Ingresos</th><th class="num">Gastos</th><th class="num">Neto</th></tr></thead>
+          <tbody>
+            <template x-for="c in res.serie.filter(x => x.ingresos > 0 || x.gastos > 0)" :key="c.desde">
+              <tr><td x-text="c.etiqueta"></td><td class="num" x-text="moneda2(c.ingresos)"></td><td class="num" x-text="moneda2(c.gastos)"></td><td class="num" x-text="moneda2(c.ingresos - c.gastos)"></td></tr>
+            </template>
+            <tr class="total"><td>Total</td><td class="num" x-text="moneda2(res.ingresos)"></td><td class="num" x-text="moneda2(res.gastos)"></td><td class="num" x-text="moneda2(res.neto)"></td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <!-- 3. Por propiedad -->
+      <section x-show="res.porPropiedad.length > 0">
+        <h2>Resultado por propiedad</h2>
+        <table>
+          <thead><tr><th>Propiedad</th><th class="num">Ingresos</th><th class="num">% del total</th><th class="num">Gastos</th><th class="num">Neto</th></tr></thead>
+          <tbody>
+            <template x-for="p in res.porPropiedad" :key="p.nombre">
+              <tr><td x-text="p.nombre"></td><td class="num" x-text="moneda2(p.total)"></td><td class="num" x-text="pct0(p.pct)"></td><td class="num" x-text="moneda2(p.gastos)"></td><td class="num" x-text="moneda2(p.neto)"></td></tr>
+            </template>
+          </tbody>
+        </table>
+      </section>
+
+      <!-- 4. Por propietario -->
+      <section x-show="res.porPropietario.length > 0">
+        <h2>Ingresos por propietario</h2>
+        <table>
+          <thead><tr><th>Propietario</th><th class="num">Importe</th><th class="num">%</th></tr></thead>
+          <tbody>
+            <template x-for="p in res.porPropietario" :key="p.nombre">
+              <tr><td x-text="p.nombre"></td><td class="num" x-text="moneda2(p.total)"></td><td class="num" x-text="pct0(p.pct)"></td></tr>
+            </template>
+          </tbody>
+        </table>
+        <p class="nota">Reparto según el porcentaje de copropiedad de cada propiedad<span x-show="res.hayRepartoIgual"> (donde no hay porcentajes, en partes iguales)</span>.</p>
+      </section>
+
+      <!-- 5. Por cobrar -->
+      <section x-show="res.cobranza.n > 0">
+        <h2>Rentas por cobrar</h2>
+        <table>
+          <thead><tr><th>Arrendatario</th><th>Propiedad · Unidad</th><th class="num">Días sin cubrir</th><th class="num">Periodos</th><th class="num">Adeudo estimado</th></tr></thead>
+          <tbody>
+            <template x-for="c in res.cobranza.lista" :key="c.id">
+              <tr><td x-text="c.arrendatario"></td><td x-text="c.propiedadNombre + ' · ' + c.unidadTexto"></td><td class="num" x-text="c.dias_atraso"></td><td class="num" x-text="c.periodos"></td><td class="num" x-text="moneda2(c.adeudo)"></td></tr>
+            </template>
+            <tr class="total"><td colspan="4">Total estimado</td><td class="num" x-text="moneda2(res.cobranza.adeudo)"></td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <!-- 6. Ocupación -->
+      <section x-show="res.ocupacion.total > 0">
+        <h2>Ocupación</h2>
+        <table>
+          <thead><tr><th>Propiedad</th><th class="num">Rentadas</th><th class="num">Unidades</th><th class="num">Ocupación</th></tr></thead>
+          <tbody>
+            <template x-for="p in res.ocupacion.porPropiedad" :key="p.nombre">
+              <tr><td x-text="p.nombre"></td><td class="num" x-text="p.ocupadas"></td><td class="num" x-text="p.total"></td><td class="num" x-text="pct0(p.pct)"></td></tr>
+            </template>
+          </tbody>
+        </table>
+        <div x-show="res.ocupacion.vacantes.length > 0">
+          <h3 x-text="'Unidades disponibles (' + res.ocupacion.vacantes.length + ')' + (res.ocupacion.rentaPerdida > 0 ? ' · ≈ ' + moneda2(res.ocupacion.rentaPerdida) + ' al mes sin rentar' : '')"></h3>
+          <table>
+            <thead><tr><th>Propiedad · Unidad</th><th class="num">Renta de referencia</th></tr></thead>
+            <tbody>
+              <template x-for="v in res.ocupacion.vacantes" :key="v.id">
+                <tr><td x-text="v.propiedad + ' · ' + v.unidad"></td><td class="num" x-text="v.renta === null ? '—' : moneda2(v.renta)"></td></tr>
+              </template>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- 7. Categorías y forma de pago -->
+      <section class="grid grid-cols-2 gap-6" x-show="res.gastosPorCategoria.length > 0 || res.metodos.length > 0">
+        <div x-show="res.gastosPorCategoria.length > 0">
+          <h2>Gastos por categoría</h2>
+          <table>
+            <thead><tr><th>Categoría</th><th class="num">Importe</th><th class="num">%</th></tr></thead>
+            <tbody>
+              <template x-for="c in res.gastosPorCategoria" :key="c.nombre">
+                <tr><td x-text="c.nombre"></td><td class="num" x-text="moneda2(c.total)"></td><td class="num" x-text="pct0(c.pct)"></td></tr>
+              </template>
+            </tbody>
+          </table>
+        </div>
+        <div x-show="res.metodos.length > 0">
+          <h2>Forma de pago</h2>
+          <table>
+            <thead><tr><th>Método</th><th class="num">Importe</th><th class="num">%</th></tr></thead>
+            <tbody>
+              <template x-for="m in res.metodos" :key="m.nombre">
+                <tr><td x-text="m.nombre"></td><td class="num" x-text="moneda2(m.total)"></td><td class="num" x-text="pct0(m.pct)"></td></tr>
+              </template>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- 8. Detalle de pagos -->
+      <section>
+        <h2>Detalle de pagos</h2>
+        <p class="nota" x-show="pagosDetalle.length === 0">No hay pagos en este periodo.</p>
+        <table x-show="pagosDetalle.length > 0">
+          <thead><tr><th>Fecha</th><th>Folio</th><th>Arrendatario</th><th>Propiedad · Unidad</th><th>Periodo que cubre</th><th>Método</th><th class="num">Monto</th></tr></thead>
+          <tbody>
+            <template x-for="(p, i) in pagosDetalle" :key="i">
+              <tr>
+                <td class="nowrap" x-text="fechaCorta2(p.fecha)"></td>
+                <td class="nowrap" x-text="p.folio"></td>
+                <td x-text="p.arrendatario"></td>
+                <td x-text="p.propiedadNombre + ' · ' + p.unidadTexto"></td>
+                <td class="nowrap" x-text="fechaCorta2(p.periodo_inicio) + ' al ' + fechaCorta2(p.periodo_fin)"></td>
+                <td x-text="p.metodo"></td>
+                <td class="num" x-text="moneda2(p.monto)"></td>
+              </tr>
+            </template>
+            <tr class="total"><td colspan="6" x-text="'Total · ' + pagosDetalle.length + (pagosDetalle.length === 1 ? ' pago' : ' pagos')"></td><td class="num" x-text="moneda2(totalPagosDetalle)"></td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <!-- 9. Detalle de gastos -->
+      <section>
+        <h2>Detalle de gastos de mantenimiento</h2>
+        <p class="nota" x-show="gastosDetalle.length === 0">No hay trabajos en este periodo.</p>
+        <table x-show="gastosDetalle.length > 0">
+          <thead><tr><th>Fecha</th><th>Propiedad · Ubicación</th><th>Categoría</th><th>Descripción</th><th>Estado</th><th class="num">Costo</th></tr></thead>
+          <tbody>
+            <template x-for="(g, i) in gastosDetalle" :key="i">
+              <tr>
+                <td class="nowrap" x-text="fechaCorta2(g.fecha)"></td>
+                <td x-text="g.propiedadNombre + ' · ' + g.ubicacion"></td>
+                <td x-text="g.categoriaEtiqueta"></td>
+                <td x-text="g.descripcion"></td>
+                <td x-text="estadoGasto(g.estado)"></td>
+                <td class="num" x-text="g.tieneCosto ? moneda2(g.costo) : 'Sin costo'"></td>
+              </tr>
+            </template>
+            <tr class="total"><td colspan="5" x-text="'Total · ' + gastosDetalle.length + (gastosDetalle.length === 1 ? ' trabajo' : ' trabajos')"></td><td class="num" x-text="moneda2(totalGastosDetalle)"></td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <p class="nota mt-4 border-t border-black pt-2">
+        Los ingresos cuentan los pagos por su fecha de cobro. Lo “por cobrar” es una estimación: periodos ya iniciados que no están cubiertos, a la renta actual del contrato.
+        Este reporte es informativo y no es un comprobante fiscal.
       </p>
     </div>
   </template>
