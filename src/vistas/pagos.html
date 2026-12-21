@@ -355,108 +355,57 @@
 
       <div class="modal-body">
         <template x-if="recibo">
-          <article class="recibo-papel relative overflow-hidden border-[5px] border-double border-neutral-700 bg-white text-neutral-900">
+          <article class="recibo-papel border border-neutral-400 bg-white p-6 text-neutral-900 sm:p-8">
 
-            <!-- Fondo de seguridad: líneas onduladas finas y marca de agua con el folio -->
-            <svg class="pointer-events-none absolute inset-0 h-full w-full" aria-hidden="true">
-              <defs>
-                <pattern id="rec-guilloche" width="96" height="30" patternUnits="userSpaceOnUse">
-                  <path d="M0 15 Q12 0 24 15 T48 15 T72 15 T96 15" fill="none" stroke="#bdbdbd" stroke-width=".5" />
-                  <path d="M0 15 Q12 30 24 15 T48 15 T72 15 T96 15" fill="none" stroke="#d0d0d0" stroke-width=".5" />
-                  <path d="M0 15 Q24 -12 48 15 T96 15" fill="none" stroke="#e0e0e0" stroke-width=".5" />
-                  <path d="M0 15 Q24 42 48 15 T96 15" fill="none" stroke="#e6e6e6" stroke-width=".5" />
-                </pattern>
-                <pattern id="rec-marca" width="250" height="120" patternUnits="userSpaceOnUse" patternTransform="rotate(-24)">
-                  <text x="0" y="45" font-size="12" font-weight="700" letter-spacing="3" fill="#9a9a9a" fill-opacity=".3"
-                        x-text="'ORIGINAL · ' + recibo.folio"></text>
-                  <text x="125" y="105" font-size="12" font-weight="700" letter-spacing="3" fill="#9a9a9a" fill-opacity=".3"
-                        x-text="'ORIGINAL · ' + recibo.folio"></text>
-                </pattern>
-              </defs>
-              <rect width="100%" height="100%" fill="url(#rec-guilloche)" />
-              <rect width="100%" height="100%" fill="url(#rec-marca)" />
-            </svg>
-
-            <!-- Banda de rayas finas: se degrada y produce moiré al fotocopiar -->
-            <div class="relative h-2" style="background: repeating-linear-gradient(135deg, #171717 0 3px, #737373 3px 6px, #d4d4d4 6px 9px);"></div>
-
-            <div class="relative p-5 sm:p-7">
-
-              <!-- Microtexto: se ve como una línea continua y se destruye al copiar -->
-              <div class="select-none overflow-hidden whitespace-nowrap font-mono text-[4px] leading-none tracking-[0.2em] text-neutral-500"
-                   aria-hidden="true"
-                   x-text="(recibo.folio + ' ' + (recibo.codigo || '') + ' ').repeat(40)"></div>
-
-              <header class="mt-4 border-b border-neutral-400 pb-4">
-                <p class="text-[10px] font-semibold uppercase tracking-[0.25em] text-neutral-500">Sistema Integral de Gestión Inmobiliaria</p>
-                <div class="mt-3 flex items-end justify-between gap-3">
-                  <div>
-                    <p class="whitespace-nowrap text-[11px] uppercase tracking-wider text-neutral-500 sm:text-xs sm:tracking-widest">Recibo de renta</p>
-                    <p class="font-mono text-xl font-bold tracking-wider sm:text-2xl" x-text="recibo.folio"></p>
-                  </div>
-                  <div class="text-right">
-                    <p class="whitespace-nowrap text-[11px] uppercase tracking-wider text-neutral-500 sm:text-xs sm:tracking-widest">Bueno por</p>
-                    <p class="whitespace-nowrap text-base font-bold sm:text-2xl" x-text="'*** ' + moneda(recibo.monto) + ' ***'"></p>
-                  </div>
-                </div>
-              </header>
-
-              <p class="mt-5 text-sm leading-relaxed">
-                Recibí de <strong x-text="recibo.arrendatarioNombre"></strong> la cantidad de
-                <strong x-text="'*** ' + moneda(recibo.monto) + ' ' + letras(recibo.monto) + ' ***'"></strong>,
-                por concepto de renta de
-                <strong x-text="recibo.propiedadNombre + ' · ' + recibo.unidadTexto"></strong>,
-                correspondiente al periodo del
-                <strong x-text="fechaLarga(recibo.periodo_inicio)"></strong>
-                al <strong x-text="fechaLarga(recibo.periodo_fin)"></strong>.
-              </p>
-
-              <dl class="mt-5 grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
-                <div>
-                  <dt class="text-xs uppercase tracking-widest text-neutral-500">Fecha de pago</dt>
-                  <dd x-text="fechaLarga(recibo.fecha_pago)"></dd>
-                </div>
-                <div>
-                  <dt class="text-xs uppercase tracking-widest text-neutral-500">Método</dt>
-                  <dd x-text="recibo.metodo_pago || '—'"></dd>
-                </div>
-                <div class="col-span-2" x-show="recibo.notas">
-                  <dt class="text-xs uppercase tracking-widest text-neutral-500">Notas</dt>
-                  <dd class="whitespace-pre-line" x-text="recibo.notas"></dd>
-                </div>
-              </dl>
-
-              <!-- Verificación -->
-              <div class="mt-8 flex items-center gap-4 border-t border-neutral-400 pt-4">
-                <div x-show="qrSvg" class="recibo-qr h-24 w-24 shrink-0" x-html="qrSvg"></div>
-                <div class="min-w-0 text-xs leading-relaxed text-neutral-600">
-                  <p class="uppercase tracking-widest text-neutral-500">Código de control</p>
-                  <p class="whitespace-nowrap font-mono text-base font-bold tracking-wider text-neutral-900 sm:text-lg sm:tracking-widest" x-text="recibo.codigo || '—'"></p>
-                  <p class="mt-1">
-                    Verifica que este recibo es auténtico escaneando el código QR o en
-                    <span class="font-medium" x-text="verificarHost + '/verificar.html'"></span>
-                    con el folio y el código de control.
-                  </p>
-                </div>
+            <div class="flex items-end justify-between gap-3 border-b border-neutral-400 pb-4">
+              <div>
+                <p class="text-xs uppercase tracking-widest text-neutral-500">Recibo de renta</p>
+                <p class="font-mono text-xl font-bold tracking-wider sm:text-2xl" x-text="recibo.folio"></p>
               </div>
-
-              <p class="mt-4 text-center text-[11px] font-medium uppercase tracking-wider text-neutral-600">
-                Cualquier tachadura o enmendadura anula este recibo
-              </p>
-              <p class="mt-2 text-center text-[11px] font-semibold text-neutral-700">
-                Este documento es un recibo de pago de renta. No es un comprobante fiscal ni una factura (CFDI).
-              </p>
-              <p class="mt-2 text-center text-[11px] text-neutral-500">
-                Emitido el <span x-text="fechaLarga(emisionISO(recibo))"></span>
-                · Impreso el <span x-text="impresoEn"></span>
-              </p>
-
-              <div class="mt-3 select-none overflow-hidden whitespace-nowrap font-mono text-[4px] leading-none tracking-[0.2em] text-neutral-500"
-                   aria-hidden="true"
-                   x-text="(recibo.folio + ' ' + (recibo.codigo || '') + ' ').repeat(40)"></div>
+              <div class="text-right">
+                <p class="text-xs uppercase tracking-widest text-neutral-500">Bueno por</p>
+                <p class="whitespace-nowrap text-lg font-bold sm:text-2xl" x-text="moneda(recibo.monto)"></p>
+              </div>
             </div>
 
-            <div class="relative h-2" style="background: repeating-linear-gradient(45deg, #171717 0 3px, #737373 3px 6px, #d4d4d4 6px 9px);"></div>
+            <p class="mt-5 text-sm leading-relaxed">
+              Recibí de <strong x-text="recibo.arrendatarioNombre"></strong> la cantidad de
+              <strong x-text="moneda(recibo.monto) + ' (' + letras(recibo.monto) + ')'"></strong>,
+              por concepto de renta de
+              <strong x-text="recibo.propiedadNombre + ' · ' + recibo.unidadTexto"></strong>,
+              correspondiente al periodo del
+              <strong x-text="fechaLarga(recibo.periodo_inicio)"></strong>
+              al <strong x-text="fechaLarga(recibo.periodo_fin)"></strong>.
+            </p>
+
+            <dl class="mt-5 grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
+              <div>
+                <dt class="text-xs uppercase tracking-widest text-neutral-500">Fecha de pago</dt>
+                <dd x-text="fechaLarga(recibo.fecha_pago)"></dd>
+              </div>
+              <div>
+                <dt class="text-xs uppercase tracking-widest text-neutral-500">Método</dt>
+                <dd x-text="recibo.metodo_pago || '—'"></dd>
+              </div>
+              <div class="col-span-2" x-show="recibo.notas">
+                <dt class="text-xs uppercase tracking-widest text-neutral-500">Notas</dt>
+                <dd class="whitespace-pre-line" x-text="recibo.notas"></dd>
+              </div>
+            </dl>
+
+            <!-- Verificación (discreta) -->
+            <div class="mt-6 flex items-center gap-3 border-t border-neutral-300 pt-4">
+              <div x-show="qrSvg" class="recibo-qr h-16 w-16 shrink-0" x-html="qrSvg"></div>
+              <div class="min-w-0 text-xs text-neutral-600">
+                <p class="uppercase tracking-widest text-neutral-500">Código de control</p>
+                <p class="whitespace-nowrap font-mono text-sm font-bold tracking-wider text-neutral-900" x-text="recibo.codigo || '—'"></p>
+                <p class="mt-1 text-[11px] text-neutral-500">Escanea el QR para verificar este recibo.</p>
+              </div>
+            </div>
+
+            <p class="mt-4 text-center text-[11px] text-neutral-500">
+              Recibo de pago de renta. No es un comprobante fiscal (CFDI).
+            </p>
           </article>
         </template>
       </div>
