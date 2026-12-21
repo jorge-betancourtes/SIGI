@@ -12,6 +12,7 @@ const COLUMNAS = [
   "municipio",
   "estado",
   "niveles",
+  "clave_catastral",
   "m2_terreno",
   "m2_construccion",
   "avaluo",
@@ -64,6 +65,7 @@ const vacio = () => ({
   municipio: "",
   estado: "",
   niveles: "",
+  clave_catastral: "",
   m2_terreno: "",
   m2_construccion: "",
   avaluo: "",
@@ -380,6 +382,7 @@ export default function registrarPropiedades(Alpine) {
         municipio: p.municipio ?? "",
         estado: p.estado ?? "",
         niveles: p.niveles ?? "",
+        clave_catastral: p.clave_catastral ?? "",
         m2_terreno: p.m2_terreno ?? "",
         m2_construccion: p.m2_construccion ?? "",
         avaluo: p.avaluo ?? "",
@@ -399,6 +402,57 @@ export default function registrarPropiedades(Alpine) {
     cerrar() {
       if (!this.modal) return;
       this.modal = false;
+      this.avisoPct = "";
+    },
+
+    // ---------- Porcentajes de los dueños (reaccionan mientras se escribe) ----------
+
+    avisoPct: "",
+
+    get sumaPct() {
+      const suma = this.form.duenos
+        .filter((d) => d.sel)
+        .reduce((s, d) => s + (parseFloat(d.porcentaje) || 0), 0);
+      return Math.round(suma * 100) / 100;
+    },
+
+    get hayPct() {
+      return this.form.duenos.some((d) => d.sel && limpiar(d.porcentaje) !== null);
+    },
+
+    get textoPct() {
+      if (!this.hayPct) {
+        return "Puedes elegir a varios. El porcentaje es opcional; si lo capturas, deben sumar 100.";
+      }
+      const resto = Math.round((100 - this.sumaPct) * 100) / 100;
+      return resto === 0 ? "Suma: 100 % ✓" : `Suma: ${this.sumaPct} % · faltan ${resto} %`;
+    },
+
+    // Deja solo números (máx. 2 decimales) y no permite pasar de 100 en total: si se pasa, lo baja y avisa
+    limitarPct(d) {
+      let t = String(d.porcentaje ?? "").replace(",", ".").replace(/[^0-9.]/g, "");
+      const i = t.indexOf(".");
+      if (i !== -1) t = t.slice(0, i + 1) + t.slice(i + 1).replace(/\./g, "").slice(0, 2);
+
+      this.avisoPct = "";
+      const otros = this.form.duenos
+        .filter((x) => x.sel && x.id !== d.id)
+        .reduce((s, x) => s + (parseFloat(x.porcentaje) || 0), 0);
+      const maximo = Math.round((100 - otros) * 100) / 100;
+      const valor = parseFloat(t);
+
+      if (Number.isFinite(valor) && valor > maximo) {
+        if (maximo <= 0) {
+          t = "";
+          this.avisoPct = "Ya se repartió el 100 %. Baja el porcentaje de otro propietario primero.";
+        } else {
+          t = String(maximo);
+          this.avisoPct = otros > 0
+            ? `Los porcentajes no pueden pasar de 100 en total. A ${d.nombre} solo le quedan ${maximo} %.`
+            : "El porcentaje máximo es 100.";
+        }
+      }
+      d.porcentaje = t;
     },
 
     validar() {
@@ -491,6 +545,7 @@ export default function registrarPropiedades(Alpine) {
         municipio: limpiar(this.form.municipio),
         estado: this.form.estado,
         niveles: niveles === null ? null : Number(niveles),
+        clave_catastral: limpiar(this.form.clave_catastral)?.replace(/\s+/g, "").toUpperCase() ?? null,
         m2_terreno:
           limpiar(this.form.m2_terreno) === null
             ? null

@@ -1,7 +1,8 @@
 import { supabase } from '../supabase.js';
+import { etiquetaUnidad } from '../utils.js';
 import {
   hoyISO, sumarDias, inicioDeMes, finDeMes, sumarMeses, diasEntre, deISO,
-  finDePeriodo, formatoFecha, descargarCSV,
+  periodosAdeudados, formatoFecha, descargarCSV,
 } from '../utils.js';
 import { CATEGORIAS } from './mantenimientos.js';
 
@@ -122,6 +123,7 @@ export default function registrarReportes(Alpine) {
     // datos "de hoy" (no dependen del periodo)
     unidades: [],
     contratos: [],
+    periodosPagados: new Map(), // contrato_id -> periodos pagados (solo de contratos atrasados)
     duenos: {},
     abiertosRaw: [],
 
@@ -164,11 +166,27 @@ export default function registrarReportes(Alpine) {
         ...c,
         propiedadId: c.unidades?.propiedad_id ?? null,
         propiedadNombre: c.unidades?.propiedades?.nombre ?? '—',
-        unidadTexto: c.unidades ? `${c.unidades.identificador} · ${c.unidades.nivel || 'Sin nivel'}` : '—',
+        unidadTexto: c.unidades ? etiquetaUnidad(c.unidades.identificador, c.unidades.nivel) : '—',
         arrendatario: c.arrendatarios?.nombre ?? '—',
         cubierto_hasta: cobMapa.get(c.id)?.cubierto_hasta ?? sumarDias(c.fecha_inicio, -1),
         dias_atraso: Number(cobMapa.get(c.id)?.dias_atraso ?? 0),
       }));
+
+      // Periodos ya pagados de los contratos atrasados (un periodo pagado después de un hueco no es adeudo)
+      this.periodosPagados = new Map();
+      const atrasados = this.contratos.filter((c) => c.dias_atraso > 0);
+      if (atrasados.length > 0) {
+        const desde = atrasados.map((c) => c.cubierto_hasta).sort()[0];
+        const { data: periodos } = await supabase
+          .from('pagos')
+          .select('contrato_id, periodo_inicio, periodo_fin')
+          .in('contrato_id', atrasados.map((c) => c.id))
+          .gt('periodo_fin', desde);
+        for (const p of periodos ?? []) {
+          if (!this.periodosPagados.has(p.contrato_id)) this.periodosPagados.set(p.contrato_id, []);
+          this.periodosPagados.get(p.contrato_id).push(p);
+        }
+      }
 
       this.duenos = {};
       for (const d of duenos.data) {
@@ -230,7 +248,7 @@ export default function registrarReportes(Alpine) {
           folio: p.recibos?.folio ?? (Array.isArray(p.recibos) ? p.recibos[0]?.folio : '') ?? '',
           propiedadId: u?.propiedad_id ?? null,
           propiedadNombre: u?.propiedades?.nombre ?? '—',
-          unidadTexto: u ? `${u.identificador} · ${u.nivel || 'Sin nivel'}` : '—',
+          unidadTexto: u ? etiquetaUnidad(u.identificador, u.nivel) : '—',
           arrendatario: p.contratos?.arrendatarios?.nombre ?? '—',
           periodo_inicio: p.periodo_inicio,
           periodo_fin: p.periodo_fin,
@@ -251,7 +269,7 @@ export default function registrarReportes(Alpine) {
           proveedor: m.proveedor ?? '',
           propiedadId: m.propiedad_id ?? u?.propiedad_id ?? null,
           propiedadNombre: m.propiedades?.nombre ?? u?.propiedades?.nombre ?? '—',
-          ubicacion: u ? `${u.identificador} · ${u.nivel || 'Sin nivel'}` : 'Todo el edificio',
+          ubicacion: u ? etiquetaUnidad(u.identificador, u.nivel) : 'Todo el edificio',
           pagador: m.pagador_propietario?.nombre ?? m.pagador_arrendatario?.nombre ?? '',
         };
       });
@@ -327,12 +345,7 @@ export default function registrarReportes(Alpine) {
       const porCobrar = this.contratos
         .filter((c) => aplica(c.propiedadId) && c.dias_atraso > 0)
         .map((c) => {
-          let inicio = sumarDias(c.cubierto_hasta, 1);
-          let periodos = 0;
-          while (inicio <= hoy && periodos < 400) {
-            periodos += 1;
-            inicio = sumarDias(finDePeriodo(inicio, c.frecuencia_pago), 1);
-          }
+          const periodos = periodosAdeudados(c.cubierto_hasta, hoy, c.frecuencia_pago, this.periodosPagados?.get(c.id));
           return { ...c, periodos, adeudo: periodos * Number(c.monto_renta) };
         })
         .sort((a, b) => b.dias_atraso - a.dias_atraso);
@@ -392,7 +405,7 @@ export default function registrarReportes(Alpine) {
             .map((u) => ({
               id: u.id,
               propiedad: nombrePropiedad.get(u.propiedad_id) ?? '—',
-              unidad: `${u.identificador} · ${u.nivel || 'Sin nivel'}`,
+              unidad: etiquetaUnidad(u.identificador, u.nivel),
               renta: u.renta_referencia === null ? null : Number(u.renta_referencia),
             }))
             .sort((a, b) => a.propiedad.localeCompare(b.propiedad, 'es') || a.unidad.localeCompare(b.unidad, 'es', { numeric: true })),

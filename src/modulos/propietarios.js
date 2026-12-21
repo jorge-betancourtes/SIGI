@@ -2,7 +2,7 @@ import { supabase } from '../supabase.js';
 import { limpiar, normalizar, crearMensajeError, conAviso } from '../utils.js';
 import { conTabla } from '../tabla.js';
 const COLUMNAS = [
-  'id', 'tipo_persona', 'nombre', 'rfc', 'curp', 'representante_legal',
+  'id', 'tipo_persona', 'nombre', 'nombres', 'apellido_paterno', 'apellido_materno', 'rfc', 'curp', 'representante_legal',
   'telefono', 'telefono_alterno', 'correo', 'domicilio', 'notas', 'activo',
 ].join(', ');
 
@@ -13,7 +13,7 @@ const CURP = /^[A-Z]{4}[0-9]{6}[HMX][A-Z]{5}[A-Z0-9][0-9]$/;
 
 const vacio = () => ({
   tipo_persona: 'fisica',
-  nombre: '', rfc: '', curp: '', representante_legal: '',
+  nombre: '', nombres: '', apellido_paterno: '', apellido_materno: '', rfc: '', curp: '', representante_legal: '',
   telefono: '', telefono_alterno: '', correo: '', domicilio: '',
   notas: '',
 });
@@ -24,6 +24,8 @@ function aForm(p) {
   for (const k of Object.keys(f)) {
     if (p[k] !== null && p[k] !== undefined) f[k] = p[k];
   }
+  // Registros anteriores a la separación de apellidos: el nombre completo queda en "Nombre(s)"
+  if (f.tipo_persona === 'fisica' && !f.nombres && f.nombre) f.nombres = f.nombre;
   return f;
 }
 
@@ -32,6 +34,14 @@ function aPayload(f) {
   const p = {};
   for (const k of Object.keys(f)) p[k] = limpiar(f[k]);
   p.tipo_persona = f.tipo_persona;
+  if (f.tipo_persona === 'fisica') {
+    // "nombre" guarda el nombre completo para listas, recibos y reportes
+    p.nombre = [p.nombres, p.apellido_paterno, p.apellido_materno].filter(Boolean).join(' ') || null;
+  } else {
+    p.nombres = null;
+    p.apellido_paterno = null;
+    p.apellido_materno = null;
+  }
   p.rfc = p.rfc ? p.rfc.replace(/\s+/g, '').toUpperCase() : null;
   p.curp = f.tipo_persona === 'fisica' && p.curp
     ? p.curp.replace(/\s+/g, '').toUpperCase()
@@ -175,8 +185,11 @@ export default function registrarPropietarios(Alpine) {
       const moral = this.form.tipo_persona === 'moral';
       const errores = {};
 
-      if (!p.nombre) {
-        errores.nombre = moral ? 'Escribe la razón social.' : 'Escribe el nombre completo.';
+      if (moral) {
+        if (!p.nombre) errores.nombre = 'Escribe la razón social.';
+      } else {
+        if (!p.nombres) errores.nombres = 'Escribe el nombre o los nombres.';
+        if (!p.apellido_paterno) errores.apellido_paterno = 'Escribe el apellido paterno.';
       }
       if (moral && !p.representante_legal) {
         errores.representante_legal = 'Escribe el nombre del representante legal.';

@@ -18,12 +18,42 @@
         }
       } catch (e) {}
     </script>
+    <!-- Pantalla de carga: estilos mínimos en línea para que se vean antes de que cargue el CSS -->
+    <style>
+      html { background: #262626; }
+      html.light { background: #f5f5f5; }
+      #splash { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; background: #262626; color: #f5f5f5; font: 14px system-ui, sans-serif; }
+      html.light #splash { background: #f5f5f5; color: #171717; }
+      /* El contenido aparece con retardo: si carga rápido, no se ve parpadeo */
+      #splash .sp-contenido { display: flex; flex-direction: column; align-items: center; opacity: 0; animation: sp-aparece .4s .35s forwards; }
+      /* Cuadrícula de 2 x 2 (unidades) que se enciende en secuencia */
+      #splash .sp-marca { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+      #splash .sp-marca i { width: 16px; height: 16px; border-radius: 4px; background: currentColor; opacity: .2; animation: sp-pulso 1.2s ease-in-out infinite; }
+      #splash .sp-marca i:nth-child(2) { animation-delay: .15s; }
+      #splash .sp-marca i:nth-child(4) { animation-delay: .3s; }
+      #splash .sp-marca i:nth-child(3) { animation-delay: .45s; }
+      #splash .sp-nombre { margin: 1.5rem -.4em 0 0; font-size: 1.625rem; font-weight: 600; letter-spacing: .4em; }
+      #splash .sp-sub { margin-top: .5rem; font-size: 12px; letter-spacing: .04em; color: #a3a3a3; text-align: center; }
+      html.light #splash .sp-sub { color: #737373; }
+      #splash .sp-lento { margin-top: 1.5rem; max-width: 16rem; text-align: center; font-size: 13px; color: #a3a3a3; opacity: 0; animation: sp-aparece .4s 6s forwards; }
+      @keyframes sp-pulso { 0%, 100% { opacity: .2; transform: scale(.82); } 40% { opacity: 1; transform: scale(1); } }
+      @keyframes sp-aparece { to { opacity: 1; } }
+      @media (prefers-reduced-motion: reduce) { #splash .sp-marca i { animation-duration: 2.4s; } }
+    </style>
   </head>
   <body>
+    <div id="splash" role="status" aria-live="polite">
+      <div class="sp-contenido">
+        <div class="sp-marca" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+        <span class="sp-nombre">SIGI</span>
+        <span class="sp-sub">Sistema Integral de Gestión Inmobiliaria</span>
+        <span class="sp-lento">Tardando más de lo normal… revisa tu conexión a internet.</span>
+      </div>
+    </div>
     <main
       class="flex min-h-dvh items-center justify-center bg-neutral-800 px-4 py-8"
     >
-      <div class="w-full max-w-sm" x-data="login">
+      <div class="w-full max-w-sm" x-data="login" x-show="listo" x-cloak>
         <div class="mb-8 text-center">
           <div
             class="mx-auto mb-5 flex h-12 w-12 items-center justify-center rounded-xl bg-white text-neutral-900"

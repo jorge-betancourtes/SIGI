@@ -3,7 +3,7 @@ import { limpiar, normalizar, crearMensajeError, conAviso } from '../utils.js';
 import { conTabla } from '../tabla.js';
 
 const COLUMNAS = [
-  'id', 'tipo_persona', 'nombre', 'rfc', 'curp', 'representante_legal',
+  'id', 'tipo_persona', 'nombre', 'nombres', 'apellido_paterno', 'apellido_materno', 'rfc', 'curp', 'representante_legal',
   'tipo_identificacion', 'numero_identificacion',
   'telefono', 'telefono_alterno', 'correo', 'domicilio', 'ocupacion',
   'contacto_emergencia_nombre', 'contacto_emergencia_telefono',
@@ -17,7 +17,7 @@ const CURP = /^[A-Z]{4}[0-9]{6}[HMX][A-Z]{5}[A-Z0-9][0-9]$/;
 
 const vacio = () => ({
   tipo_persona: 'fisica',
-  nombre: '', rfc: '', curp: '', representante_legal: '',
+  nombre: '', nombres: '', apellido_paterno: '', apellido_materno: '', rfc: '', curp: '', representante_legal: '',
   tipo_identificacion: '', numero_identificacion: '',
   telefono: '', telefono_alterno: '', correo: '', domicilio: '',
   ocupacion: '',
@@ -32,6 +32,8 @@ function aForm(a) {
   for (const k of Object.keys(f)) {
     if (a[k] !== null && a[k] !== undefined) f[k] = a[k];
   }
+  // Registros anteriores a la separación de apellidos: el nombre completo queda en "Nombre(s)"
+  if (f.tipo_persona === 'fisica' && !f.nombres && f.nombre) f.nombres = f.nombre;
   return f;
 }
 
@@ -40,6 +42,14 @@ function aPayload(f) {
   const p = {};
   for (const k of Object.keys(f)) p[k] = limpiar(f[k]);
   p.tipo_persona = f.tipo_persona;
+  if (f.tipo_persona === 'fisica') {
+    // "nombre" guarda el nombre completo para listas, contratos, recibos y reportes
+    p.nombre = [p.nombres, p.apellido_paterno, p.apellido_materno].filter(Boolean).join(' ') || null;
+  } else {
+    p.nombres = null;
+    p.apellido_paterno = null;
+    p.apellido_materno = null;
+  }
   p.rfc = p.rfc ? p.rfc.replace(/\s+/g, '').toUpperCase() : null;
   p.curp = f.tipo_persona === 'fisica' && p.curp
     ? p.curp.replace(/\s+/g, '').toUpperCase()
@@ -174,10 +184,16 @@ export default function registrarArrendatarios(Alpine) {
       const p = aPayload(this.form);
       const errores = {};
 
-      if (!p.nombre) {
-        errores.nombre = this.form.tipo_persona === 'moral'
-          ? 'Escribe la razón social.'
-          : 'Escribe el nombre completo.';
+      if (this.form.tipo_persona === 'moral') {
+        if (!p.nombre) errores.nombre = 'Escribe la razón social.';
+      } else {
+        if (!p.nombres) errores.nombres = 'Escribe el nombre o los nombres.';
+        if (!p.apellido_paterno) errores.apellido_paterno = 'Escribe el apellido paterno.';
+      }
+      if (!p.telefono) {
+        errores.telefono = 'Escribe el teléfono.';
+      } else if (p.telefono.replace(/\D/g, '').length < 10) {
+        errores.telefono = 'Escribe un teléfono válido, con al menos 10 dígitos.';
       }
       if (p.rfc) {
         const moral = this.form.tipo_persona === 'moral';
@@ -200,7 +216,10 @@ export default function registrarArrendatarios(Alpine) {
 
     async guardar() {
       this.errorForm = '';
-      if (!this.validar()) return;
+      if (!this.validar()) {
+        this.$nextTick(() => this.$root.querySelector('[aria-invalid="true"]')?.focus());
+        return;
+      }
 
       this.guardando = true;
       const payload = aPayload(this.form);

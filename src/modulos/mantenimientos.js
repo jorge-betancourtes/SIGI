@@ -1,4 +1,5 @@
 import { supabase } from '../supabase.js';
+import { etiquetaUnidad } from '../utils.js';
 import {
   limpiar, normalizar, aNumero, crearMensajeError, conAviso,
   hoyISO, formatoFecha, formatoMoneda,
@@ -73,6 +74,7 @@ export default function registrarMantenimientos(Alpine) {
     puedeConfirmar: false,
     _timerConfirmar: null,
 
+    etiquetaUnidad,
     ...conAviso(),
     ...conTabla({
       columnas: [
@@ -157,7 +159,7 @@ export default function registrarMantenimientos(Alpine) {
           ...m,
           propiedadId: m.propiedad_id ?? u?.propiedad_id ?? null,
           propiedadNombre: m.propiedades?.nombre ?? u?.propiedades?.nombre ?? '—',
-          ubicacion: u ? `${u.identificador} · ${u.nivel || 'Sin nivel'}` : 'Todo el edificio',
+          ubicacion: u ? etiquetaUnidad(u.identificador, u.nivel) : 'Todo el edificio',
           categoriaEtiqueta: CATEGORIAS.find((c) => c.valor === m.categoria)?.etiqueta ?? m.categoria,
           pagadorNombre: m.pagador_propietario?.nombre ?? m.pagador_arrendatario?.nombre ?? '',
         };

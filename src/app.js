@@ -114,11 +114,18 @@ Alpine.data("shell", () => ({
     this.leerHash();
     window.addEventListener("hashchange", () => this.leerHash());
 
+    // Al guardar o borrar algo, se recalculan los contadores del menú (con un pequeño retraso por si son varias peticiones)
+    window.addEventListener("sigi:datos", () => {
+      clearTimeout(this._timerAvisos);
+      this._timerAvisos = setTimeout(() => this.refrescarAvisos(), 400);
+    });
+
     supabase.auth.onAuthStateChange((evento) => {
       if (evento === "SIGNED_OUT") window.location.replace(LOGIN);
     });
 
     this.ready = true;
+    document.getElementById("splash")?.remove();
   },
 
   leerHash() {
@@ -146,8 +153,9 @@ Alpine.data("shell", () => ({
 
   // Rentas atrasadas y contratos por vencer: alimentan el inicio y los contadores del menú
   async refrescarAvisos() {
+    const turno = (this._turnoAvisos = (this._turnoAvisos ?? 0) + 1);
     const datos = await cargarAvisos();
-    if (datos) this.avisos = datos;
+    if (datos && turno === this._turnoAvisos) this.avisos = datos; // descarta respuestas viejas
   },
 
   // Número que se muestra junto a cada opción del menú (0 = sin contador)

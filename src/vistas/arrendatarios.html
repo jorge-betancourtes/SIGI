@@ -24,7 +24,7 @@
   </div>
 
   <div class="panel mt-4">
-    <p x-show="cargando" class="p-6 text-center text-sm text-neutral-400">Cargando…</p>
+    <div class="cargando" x-show="cargando" role="status"><span class="cargando-marca" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Cargando…</div>
 
     <div x-show="errorCarga" x-cloak class="p-6 text-center">
       <p class="text-sm text-neutral-300" x-text="errorCarga"></p>
@@ -164,11 +164,31 @@
           <h4 class="section-title">Datos generales</h4>
           <div class="form-grid">
 
-            <div class="col-full">
-              <label for="arr-nombre" class="label req"
-                     x-text="form.tipo_persona === 'moral' ? 'Razón social' : 'Nombre completo'"></label>
+            <!-- Persona moral -->
+            <div class="col-full" x-show="form.tipo_persona === 'moral'" x-cloak>
+              <label for="arr-nombre" class="label req">Razón social</label>
               <input id="arr-nombre" class="input" x-model="form.nombre" :aria-invalid="!!errores.nombre" />
               <p class="field-error" x-show="errores.nombre" x-cloak x-text="errores.nombre"></p>
+            </div>
+
+            <!-- Persona física -->
+            <div class="col-full" x-show="form.tipo_persona === 'fisica'">
+              <label for="arr-nombres" class="label req">Nombre(s)</label>
+              <input id="arr-nombres" class="input" x-model="form.nombres" autocomplete="off"
+                     :aria-invalid="!!errores.nombres" />
+              <p class="field-error" x-show="errores.nombres" x-cloak x-text="errores.nombres"></p>
+            </div>
+
+            <div x-show="form.tipo_persona === 'fisica'">
+              <label for="arr-paterno" class="label req">Apellido paterno</label>
+              <input id="arr-paterno" class="input" x-model="form.apellido_paterno" autocomplete="off"
+                     :aria-invalid="!!errores.apellido_paterno" />
+              <p class="field-error" x-show="errores.apellido_paterno" x-cloak x-text="errores.apellido_paterno"></p>
+            </div>
+
+            <div x-show="form.tipo_persona === 'fisica'">
+              <label for="arr-materno" class="label opt">Apellido materno</label>
+              <input id="arr-materno" class="input" x-model="form.apellido_materno" autocomplete="off" />
             </div>
 
             <div>

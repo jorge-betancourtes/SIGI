@@ -1,6 +1,6 @@
 import { supabase } from "./supabase.js";
 import { DIAS_RESPALDO } from "./modulos/respaldo.js";
-import { hoyISO, sumarDias, diasEntre, finDePeriodo, inicioDeMes, sumarMeses } from "./utils.js";
+import { hoyISO, sumarDias, diasEntre, periodosAdeudados, inicioDeMes, sumarMeses } from "./utils.js";
 
 const MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
 
@@ -68,18 +68,29 @@ export async function cargarAvisos() {
   const atrasadas = [];
   const porVencer = [];
 
+  // Periodos ya pagados de los contratos atrasados (para no contar como adeudo un periodo que sí se pagó después de un hueco)
+  const pagadosPor = new Map();
+  const conAtraso = contr.data.filter((c) => Number(cobMapa.get(c.id)?.dias_atraso ?? 0) > 0);
+  if (conAtraso.length > 0) {
+    const desde = conAtraso.map((c) => cobMapa.get(c.id).cubierto_hasta).sort()[0];
+    const { data: periodos } = await supabase
+      .from("pagos")
+      .select("contrato_id, periodo_inicio, periodo_fin")
+      .in("contrato_id", conAtraso.map((c) => c.id))
+      .gt("periodo_fin", desde);
+    for (const p of periodos ?? []) {
+      if (!pagadosPor.has(p.contrato_id)) pagadosPor.set(p.contrato_id, []);
+      pagadosPor.get(p.contrato_id).push(p);
+    }
+  }
+
   for (const c of contr.data) {
     const v = cobMapa.get(c.id);
     const atraso = Number(v?.dias_atraso ?? 0);
 
     if (atraso > 0) {
       // Adeudo estimado: periodos ya iniciados y no cubiertos, a la renta actual
-      let inicio = sumarDias(v.cubierto_hasta, 1);
-      let periodos = 0;
-      while (inicio <= hoy && periodos < 400) {
-        periodos += 1;
-        inicio = sumarDias(finDePeriodo(inicio, c.frecuencia_pago), 1);
-      }
+      const periodos = periodosAdeudados(v.cubierto_hasta, hoy, c.frecuencia_pago, pagadosPor.get(c.id));
       atrasadas.push({ ...base(c), dias: atraso, adeudo: periodos * Number(c.monto_renta) });
     }
 

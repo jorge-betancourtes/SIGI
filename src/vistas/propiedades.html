@@ -44,9 +44,7 @@
   </div>
 
   <div class="panel mt-4">
-    <p x-show="cargando" class="p-6 text-center text-sm text-neutral-400">
-      Cargando…
-    </p>
+    <div class="cargando" x-show="cargando" role="status"><span class="cargando-marca" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Cargando…</div>
 
     <div x-show="errorCarga" x-cloak class="p-6 text-center">
       <p class="text-sm text-neutral-300" x-text="errorCarga"></p>
@@ -268,7 +266,7 @@
             <template x-for="d in form.duenos" :key="d.id">
               <div class="dueno-row">
                 <label class="dueno-check">
-                  <input type="checkbox" class="check" x-model="d.sel" />
+                  <input type="checkbox" class="check" x-model="d.sel" @change="avisoPct = ''" />
                   <span class="truncate" x-text="d.nombre"></span>
                 </label>
                 <div class="dueno-pct" x-show="d.sel" x-cloak>
@@ -277,6 +275,8 @@
                     inputmode="decimal"
                     class="input"
                     x-model="d.porcentaje"
+                    @input="limitarPct(d)"
+                    maxlength="6"
                     placeholder="% opcional"
                     :aria-label="'Porcentaje de ' + d.nombre"
                   />
@@ -290,10 +290,18 @@
               x-cloak
               x-text="errores.duenos"
             ></p>
-            <p class="field-hint" x-show="!errores.duenos">
-              Puedes elegir a varios. El porcentaje es opcional; si lo capturas,
-              deben sumar 100.
-            </p>
+            <p
+              class="field-error"
+              x-show="avisoPct && !errores.duenos"
+              x-cloak
+              role="alert"
+              x-text="avisoPct"
+            ></p>
+            <p
+              class="field-hint"
+              x-show="!errores.duenos && !avisoPct"
+              x-text="textoPct"
+            ></p>
           </div>
         </section>
 
@@ -341,6 +349,20 @@
               <p class="field-hint" x-show="!errores.niveles">
                 Pisos del inmueble
               </p>
+            </div>
+
+            <div class="col-full">
+              <label for="prop-catastral" class="label opt">Clave catastral</label>
+              <input
+                id="prop-catastral"
+                class="input uppercase"
+                x-model="form.clave_catastral"
+                maxlength="40"
+                autocomplete="off"
+                autocapitalize="characters"
+                spellcheck="false"
+                placeholder="Ej. 18-001-023-045-000"
+              />
             </div>
           </div>
         </section>

@@ -45,7 +45,7 @@
       </div>
 
       <div class="panel mt-4">
-        <p x-show="cargando" class="p-6 text-center text-sm text-neutral-400">Cargando…</p>
+        <div class="cargando" x-show="cargando" role="status"><span class="cargando-marca" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Cargando…</div>
 
         <div x-show="errorCarga" x-cloak class="p-6 text-center">
           <p class="text-sm text-neutral-300" x-text="errorCarga"></p>

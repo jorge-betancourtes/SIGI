@@ -47,7 +47,7 @@
   </div>
 
   <div class="panel mt-4">
-    <p x-show="cargando" class="p-6 text-center text-sm text-neutral-400">Cargando…</p>
+    <div class="cargando" x-show="cargando" role="status"><span class="cargando-marca" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Cargando…</div>
 
     <div x-show="errorCarga" x-cloak class="p-6 text-center">
       <p class="text-sm text-neutral-300" x-text="errorCarga"></p>
@@ -199,7 +199,7 @@
                       @change="ubicacionCambio()" :aria-invalid="!!errores.unidad_id">
                 <option value="" x-text="!form.propiedad_id ? 'Primero elige la propiedad' : (unidadesDePropiedad.length ? 'Selecciona…' : 'Esta propiedad no tiene unidades')"></option>
                 <template x-for="u in unidadesDePropiedad" :key="u.id">
-                  <option :value="String(u.id)" x-text="u.identificador + ' · ' + (u.nivel || 'Sin nivel')"></option>
+                  <option :value="String(u.id)" x-text="etiquetaUnidad(u.identificador, u.nivel)"></option>
                 </template>
               </select>
               <p class="field-error" x-show="errores.unidad_id" x-cloak x-text="errores.unidad_id"></p>

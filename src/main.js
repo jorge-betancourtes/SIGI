@@ -11,10 +11,16 @@ Alpine.data('login', () => ({
   showPassword: false,
   loading: false,
   error: '',
+  listo: false, // el formulario se muestra hasta saber si ya hay sesión (evita el parpadeo)
 
   async init() {
     const { data } = await supabase.auth.getSession();
-    if (data.session) window.location.href = DESTINO;
+    if (data.session) {
+      window.location.href = DESTINO;
+      return;
+    }
+    this.listo = true;
+    document.getElementById('splash')?.remove();
   },
 
   async submit() {

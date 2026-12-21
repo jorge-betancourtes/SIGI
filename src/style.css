@@ -121,6 +121,38 @@
   .col-2xl {
     @apply hidden 2xl:table-cell;
   }
+  /* Indicador de carga de las pantallas: cuadrícula que se enciende en secuencia (aparece con retardo para no parpadear) */
+  .cargando {
+    @apply flex flex-col items-center justify-center py-14 text-xs text-neutral-400;
+    letter-spacing: 0.04em;
+    opacity: 0;
+    animation: cargando-aparece 0.4s 0.35s forwards;
+  }
+  /* Nombre bajo la cuadrícula, igual que la pantalla de inicio */
+  .cargando::before {
+    content: "SIGI";
+    order: -1;
+    @apply mt-6 mb-2 text-[1.625rem] font-semibold text-white;
+    letter-spacing: 0.4em;
+    margin-right: -0.4em;
+    line-height: 1.2;
+  }
+  .cargando-marca {
+    order: -2;
+    @apply grid grid-cols-2;
+    gap: 6px;
+  }
+  .cargando-marca i {
+    @apply block rounded-[4px] bg-current;
+    width: 16px;
+    height: 16px;
+    opacity: 0.2;
+    animation: cargando-pulso 1.2s ease-in-out infinite;
+  }
+  .cargando-marca i:nth-child(2) { animation-delay: 0.15s; }
+  .cargando-marca i:nth-child(4) { animation-delay: 0.3s; }
+  .cargando-marca i:nth-child(3) { animation-delay: 0.45s; }
+
   .tabla-pie {
     @apply flex flex-wrap items-center justify-between gap-3 border-b border-white/10 px-4 py-3;
   }
@@ -433,4 +465,13 @@ body.modal-abierto {
   display: block;
   width: 100%;
   height: 100%;
+}
+
+
+@keyframes cargando-aparece {
+  to { opacity: 1; }
+}
+@keyframes cargando-pulso {
+  0%, 100% { opacity: 0.2; transform: scale(0.8); }
+  40% { opacity: 1; transform: scale(1); }
 }

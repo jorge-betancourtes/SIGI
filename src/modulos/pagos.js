@@ -1,4 +1,5 @@
 import { supabase } from '../supabase.js';
+import { etiquetaUnidad } from '../utils.js';
 import { conTabla } from '../tabla.js';
 import {
   limpiar, normalizar, aNumero, crearMensajeError, conAviso,
@@ -36,7 +37,7 @@ const mensajeError = crearMensajeError({
 const COLUMNAS_PENDIENTES = [
   { col: 'arrendatario', etiqueta: 'Arrendatario', valor: (c) => c.arrendatarioNombre },
   { col: 'ubicacion', etiqueta: 'Unidad', valor: (c) => c.ubicacion },
-  { col: 'cubierto', etiqueta: 'Pagado hasta', valor: (c) => c.cubierto_hasta, ocultar: 'col-xl' },
+  { col: 'cubierto', etiqueta: 'Debe desde', valor: (c) => c.cubierto_hasta, ocultar: 'col-xl' },
   { col: 'renta', etiqueta: 'Renta', valor: (c) => Number(c.monto_renta) },
   { col: 'atraso', etiqueta: 'Atraso', valor: (c) => c.dias_atraso },
   { col: null, etiqueta: 'Cobrar' },
@@ -163,7 +164,7 @@ export default function registrarPagos(Alpine) {
           codigo: r?.codigo ?? '',
           propiedadId: u?.propiedad_id ?? null,
           propiedadNombre: u?.propiedades?.nombre ?? '—',
-          unidadTexto: u ? `${u.identificador} · ${u.nivel || 'Sin nivel'}` : '—',
+          unidadTexto: u ? etiquetaUnidad(u.identificador, u.nivel) : '—',
           arrendatarioNombre: p.contratos?.arrendatarios?.nombre ?? '—',
           frecuencia: p.contratos?.frecuencia_pago ?? '',
         };
@@ -173,7 +174,7 @@ export default function registrarPagos(Alpine) {
       this.contratosActivos = contratos.data
         .map((c) => {
           const propiedad = c.unidades?.propiedades?.nombre ?? '—';
-          const unidad = c.unidades ? `${c.unidades.identificador} · ${c.unidades.nivel || 'Sin nivel'}` : '—';
+          const unidad = c.unidades ? etiquetaUnidad(c.unidades.identificador, c.unidades.nivel) : '—';
           const arrendatario = c.arrendatarios?.nombre ?? '—';
           const v = cob.get(c.id);
           return {
@@ -244,6 +245,15 @@ export default function registrarPagos(Alpine) {
     diasTexto: (n) => (n === 1 ? '1 día' : `${n} días`),
     moneda: formatoMoneda,
     fecha: (iso) => formatoFecha(iso),
+    // Primer día sin pagar de un contrato atrasado
+    debeDesde: (c) => formatoFecha(sumarDias(c.cubierto_hasta, 1)),
+    // "Debe desde …" si hay atraso; si no, hasta cuándo está pagado
+    coberturaTexto(c) {
+      if (!c) return '';
+      return c.dias_atraso > 0
+        ? `Debe desde ${formatoFecha(sumarDias(c.cubierto_hasta, 1))}`
+        : `Pagado hasta ${formatoFecha(c.cubierto_hasta)}`;
+    },
     // El recibo se emitió en un instante (UTC): se convierte a la fecha local, no al corte UTC
     emisionISO(r) {
       return r.fechaEmision ? aISO(new Date(r.fechaEmision)) : r.fecha_pago;

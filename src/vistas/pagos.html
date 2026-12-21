@@ -38,7 +38,7 @@
   </div>
 
   <div class="panel mt-4">
-    <p x-show="cargando" class="p-6 text-center text-sm text-neutral-400">Cargando…</p>
+    <div class="cargando" x-show="cargando" role="status"><span class="cargando-marca" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Cargando…</div>
 
     <div x-show="errorCarga" x-cloak class="p-6 text-center">
       <p class="text-sm text-neutral-300" x-text="errorCarga"></p>
@@ -97,7 +97,7 @@
                 <tr tabindex="0" @click="nuevo(c)" @keydown.enter="nuevo(c)">
                 <td><span class="block max-w-[13rem] truncate font-medium" x-text="c.arrendatarioNombre"></span></td>
                 <td><span class="block max-w-[12rem] truncate text-neutral-300" x-text="c.ubicacion"></span></td>
-                <td class="col-xl whitespace-nowrap text-neutral-300" x-text="fecha(c.cubierto_hasta)"></td>
+                <td class="col-xl whitespace-nowrap text-neutral-300" x-text="debeDesde(c)"></td>
                 <td class="whitespace-nowrap tabular-nums">
                   <span x-text="moneda(c.monto_renta)"></span>
                   <span class="block text-xs text-neutral-500" x-text="frecuenciaEtiqueta(c.frecuencia_pago).toLowerCase()"></span>
@@ -124,7 +124,7 @@
                   <span class="line-clamp-2 font-medium" x-text="c.arrendatarioNombre"></span>
                   <span class="block truncate text-sm text-neutral-400" x-text="c.ubicacion"></span>
                   <span class="block text-xs text-neutral-500">
-                    Pagado hasta <span x-text="fecha(c.cubierto_hasta)"></span>
+                    Debe desde <span x-text="debeDesde(c)"></span>
                   </span>
                   <span class="block text-xs text-neutral-500">
                     Renta <span x-text="moneda(c.monto_renta)"></span>
@@ -257,7 +257,7 @@
               <p class="field-error" x-show="errores.contrato_id" x-cloak x-text="errores.contrato_id"></p>
               <p class="field-hint" x-show="!editandoId && !errores.contrato_id && contratoForm" x-cloak>
                 <span x-text="moneda(contratoForm?.monto_renta) + ' · ' + frecuenciaEtiqueta(contratoForm?.frecuencia_pago)"></span>
-                · Pagado hasta <span x-text="fecha(contratoForm?.cubierto_hasta)"></span>
+                · <span x-text="coberturaTexto(contratoForm)"></span>
               </p>
             </div>
           </div>

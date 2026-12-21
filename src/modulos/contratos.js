@@ -1,4 +1,5 @@
 import { supabase } from '../supabase.js';
+import { etiquetaUnidad } from '../utils.js';
 import { limpiar, normalizar, aNumero, crearMensajeError, conAviso } from '../utils.js';
 import { conTabla } from '../tabla.js';
 
@@ -68,6 +69,7 @@ export default function registrarContratos(Alpine) {
     guardando: false,
     confirmandoEliminar: false,
 
+    etiquetaUnidad,
     ...conAviso(),
     ...conTabla({
       columnas: [
@@ -131,7 +133,7 @@ export default function registrarContratos(Alpine) {
       this.lista = cons.data.map((c) => ({
         ...c,
         propiedadNombre: c.unidades?.propiedades?.nombre ?? '—',
-        unidadTexto: c.unidades ? `${c.unidades.identificador} · ${c.unidades.nivel || 'Sin nivel'}` : '—',
+        unidadTexto: c.unidades ? etiquetaUnidad(c.unidades.identificador, c.unidades.nivel) : '—',
         arrendatarioNombre: c.arrendatarios?.nombre ?? '—',
       }));
     },

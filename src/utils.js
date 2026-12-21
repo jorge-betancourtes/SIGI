@@ -133,6 +133,30 @@ export const sumarMeses = (iso, n) => {
 export const diasEntre = (desde, hasta) => Math.round((deISO(hasta) - deISO(desde)) / 86400000) + 1;
 
 // Último día que cubre un pago que empieza en `inicio`, según la frecuencia del contrato
+// Cuántos periodos de renta ya empezaron y siguen sin pagar, a partir de "cubierto hasta".
+// Los periodos que ya tienen un pago (aunque sea posterior a un hueco) no se cuentan.
+export function periodosAdeudados(cubiertoHasta, hoy, frecuencia, pagados = []) {
+  let inicio = sumarDias(cubiertoHasta, 1);
+  let adeudados = 0;
+  for (let i = 0; inicio <= hoy && i < 400; i += 1) {
+    const pagado = pagados.some((p) => p.periodo_inicio <= inicio && p.periodo_fin >= inicio);
+    if (!pagado) adeudados += 1;
+    inicio = sumarDias(finDePeriodo(inicio, frecuencia), 1);
+  }
+  return adeudados;
+}
+
+// Texto de una unidad: la clave y, si tiene, su nivel escrito con claridad ("P-2 · Nivel 2", "L-1 · Planta baja")
+export function etiquetaUnidad(identificador, nivel) {
+  const n = String(nivel ?? '').trim();
+  if (!n) return String(identificador ?? '');
+  const norm = n.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  let texto = n;
+  if (norm === 'pb' || norm.includes('planta baja')) texto = 'Planta baja';
+  else if (/^-?\d+$/.test(n)) texto = `Nivel ${n}`;
+  return `${identificador} · ${texto}`;
+}
+
 export function finDePeriodo(inicio, frecuencia) {
   const d = deISO(inicio);
   switch (frecuencia) {
