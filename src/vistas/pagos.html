@@ -30,6 +30,11 @@
     <input type="search" class="input min-w-0 lg:flex-1" x-model="busqueda" autocomplete="off"
            :placeholder="vista === 'pendientes' ? 'Buscar nombre, propiedad o unidad' : 'Buscar nombre, unidad o folio'"
            aria-label="Buscar" />
+    <select x-show="vista === 'pagos'" x-cloak class="input lg:w-44 lg:shrink-0" x-model="filtroEstadoPago" aria-label="Estado del pago">
+      <option value="vigentes">Vigentes</option>
+      <option value="anulados">Anulados</option>
+      <option value="todos">Vigentes y anulados</option>
+    </select>
     <div x-show="vista === 'pagos'" x-cloak class="flex gap-2">
       <input type="month" class="input min-w-0 flex-1 sm:w-60 sm:flex-none" x-model="filtroMes" @change="cargar()" aria-label="Filtrar por mes" />
       <button type="button" class="btn-secondary w-auto shrink-0 px-4" x-show="filtroMes" x-cloak
@@ -173,9 +178,12 @@
             </thead>
             <tbody>
               <template x-for="p in visibles()" :key="p.id">
-                <tr tabindex="0" @click="abrirRecibo(p)" @keydown.enter="abrirRecibo(p)">
+                <tr tabindex="0" :class="p.anulado && 'fila-anulada'" @click="abrirRecibo(p)" @keydown.enter="abrirRecibo(p)">
                 <td class="whitespace-nowrap text-neutral-300" x-text="fecha(p.fecha_pago)"></td>
-                <td><span class="block max-w-[13rem] truncate font-medium" x-text="p.arrendatarioNombre"></span></td>
+                <td>
+                  <span class="block max-w-[13rem] truncate font-medium" x-text="p.arrendatarioNombre"></span>
+                  <span x-show="p.anulado" x-cloak class="badge badge-muted mt-1">Anulado</span>
+                </td>
                 <td>
                   <span class="block max-w-[12rem] truncate" x-text="p.unidadTexto"></span>
                   <span class="block max-w-[12rem] truncate text-xs text-neutral-500" x-text="p.propiedadNombre"></span>
@@ -192,7 +200,7 @@
         <!-- Teléfono: lista compacta -->
         <ul class="divide-y divide-white/10 md:hidden">
           <template x-for="p in visibles()" :key="p.id">
-            <li>
+            <li :class="p.anulado && 'fila-anulada'">
               <button type="button" class="list-row" @click="abrirRecibo(p)">
                 <span class="min-w-0 flex-1">
                   <span class="line-clamp-2 font-medium" x-text="p.arrendatarioNombre"></span>
@@ -205,6 +213,7 @@
                 </span>
                 <span class="flex shrink-0 flex-col items-end gap-1">
                   <span class="badge" x-text="moneda(p.monto)"></span>
+                  <span x-show="p.anulado" x-cloak class="badge badge-muted">Anulado</span>
                   <span class="text-xs text-neutral-400" x-text="fecha(p.fecha_pago)"></span>
                   <span class="font-mono text-[11px] text-neutral-500" x-text="p.folio"></span>
                 </span>
@@ -355,7 +364,9 @@
 
       <div class="modal-body">
         <template x-if="recibo">
-          <article class="recibo-papel border border-neutral-400 bg-white p-6 text-neutral-900 sm:p-8">
+          <article class="recibo-papel relative overflow-hidden border border-neutral-400 bg-white p-6 text-neutral-900 sm:p-8">
+
+            <div x-show="recibo.anulado" x-cloak class="recibo-sello" aria-hidden="true">ANULADO</div>
 
             <div class="flex items-end justify-between gap-3 border-b border-neutral-400 pb-4">
               <div>
@@ -368,9 +379,14 @@
               </div>
             </div>
 
+            <p x-show="recibo.anulado" x-cloak class="mt-4 border border-neutral-700 px-3 py-2 text-sm font-semibold">
+              Recibo anulado el <span x-text="anuladoFecha(recibo)"></span>.
+              Motivo: <span class="font-normal" x-text="recibo.motivo_anulacion"></span>
+            </p>
+
             <p class="mt-5 text-sm leading-relaxed">
               Recibí de <strong x-text="recibo.arrendatarioNombre"></strong> la cantidad de
-              <strong x-text="moneda(recibo.monto) + ' (' + letras(recibo.monto) + ')'"></strong>,
+              <strong x-text="moneda(recibo.monto) + ' ' + letras(recibo.monto)"></strong>,
               por concepto de renta de
               <strong x-text="recibo.propiedadNombre + ' · ' + recibo.unidadTexto"></strong>,
               correspondiente al periodo del
@@ -408,6 +424,9 @@
             </p>
           </article>
         </template>
+        <p x-show="recibo?.anulado" x-cloak class="mt-3 text-sm text-neutral-400">
+          Este pago está anulado y ya no cuenta como cobrado. Para volver a cobrar ese periodo, registra un pago nuevo: se genera otro recibo.
+        </p>
       </div>
 
       <div class="modal-footer">
@@ -418,32 +437,39 @@
             <button type="button" class="btn-secondary sm:w-auto" @click="cerrarRecibo()">Cerrar</button>
             <button type="button" class="btn-primary sm:w-auto" @click="imprimir()">Imprimir</button>
           </div>
-          <button type="button" class="btn-secondary sm:order-1 sm:w-auto" @click="editar(recibo)">
+          <button type="button" class="btn-secondary sm:order-1 sm:w-auto" x-show="!recibo?.anulado" @click="editar(recibo)">
             <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4" />
             </svg>
             Editar pago
           </button>
-          <button type="button" class="btn-secondary sm:order-1 sm:w-auto" @click="pedirEliminar()">
+          <button type="button" class="btn-secondary sm:order-1 sm:w-auto" x-show="!recibo?.anulado" @click="pedirEliminar()">
             <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 002 2h6a2 2 0 002-2l1-12M9 7V4h6v3" />
             </svg>
-            Eliminar pago
+            Anular pago
           </button>
         </div>
 
         <!-- Confirmación: otro aviso, otros botones y en otra posición -->
         <div x-show="confirmandoEliminar" x-cloak role="alertdialog" aria-live="assertive" class="space-y-3">
           <p class="text-sm text-neutral-300">
-            ¿Eliminar este pago? También se borra el recibo
+            ¿Anular este pago? El recibo
             <span class="font-mono font-semibold text-white" x-text="recibo?.folio"></span>
-            y su código de verificación dejará de ser válido. <span class="font-semibold text-white">No se puede deshacer.</span>
+            quedará marcado como anulado y esa renta volverá a aparecer como pendiente.
+            <span class="font-semibold text-white">No se puede deshacer</span>; si hace falta, se registra un pago nuevo.
           </p>
+          <div>
+            <label for="pag-motivo" class="label req">Motivo de la anulación</label>
+            <textarea id="pag-motivo" x-ref="motivoAnulacion" rows="2" class="input" x-model="motivoAnulacion"
+                      placeholder="Ej. Se capturó dos veces" :aria-invalid="!!errorAnulacion"></textarea>
+            <p class="field-error" x-show="errorAnulacion" x-cloak x-text="errorAnulacion"></p>
+          </div>
           <div class="grid grid-cols-2 gap-3 sm:flex sm:justify-end">
             <button type="button" class="btn-primary sm:w-auto" @click="cancelarEliminar()">No, conservar</button>
             <button type="button" class="btn-secondary sm:w-auto" :disabled="!puedeConfirmar || guardando" @click="eliminar()"
                     :class="!puedeConfirmar && 'opacity-40'">
-              <span x-text="guardando ? 'Eliminando…' : 'Sí, eliminar'"></span>
+              <span x-text="guardando ? 'Anulando…' : 'Sí, anular'"></span>
             </button>
           </div>
         </div>

@@ -461,6 +461,30 @@ body.modal-abierto {
   -webkit-print-color-adjust: exact;
   print-color-adjust: exact;
 }
+/* Pago anulado: tachado y atenuado en las listas; sello sobre el recibo */
+.fila-anulada {
+  opacity: 0.6;
+}
+.fila-anulada td,
+.fila-anulada .list-row > .min-w-0,
+.fila-anulada .list-row .badge:not(.badge-muted) {
+  text-decoration: line-through;
+}
+.recibo-sello {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%) rotate(-18deg);
+  padding: 0.25rem 1.25rem;
+  border: 4px solid rgb(23 23 23 / 0.35);
+  border-radius: 0.5rem;
+  color: rgb(23 23 23 / 0.35);
+  font-size: 3.25rem;
+  font-weight: 800;
+  letter-spacing: 0.2em;
+  pointer-events: none;
+  user-select: none;
+}
 .recibo-qr svg {
   display: block;
   width: 100%;

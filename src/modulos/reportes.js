@@ -180,6 +180,7 @@ export default function registrarReportes(Alpine) {
         const { data: periodos } = await supabase
           .from('pagos')
           .select('contrato_id, periodo_inicio, periodo_fin')
+          .is('anulado_en', null)
           .in('contrato_id', atrasados.map((c) => c.id))
           .gt('periodo_fin', desde);
         for (const p of periodos ?? []) {
@@ -211,6 +212,7 @@ export default function registrarReportes(Alpine) {
               recibos(folio),
               contratos(unidades(identificador, nivel, propiedad_id, propiedades(nombre)), arrendatarios(nombre))
             `)
+            .is('anulado_en', null)
             .gte('fecha_pago', pd)
             .lte('fecha_pago', this.hasta)
             .order('fecha_pago')

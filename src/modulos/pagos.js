@@ -32,6 +32,7 @@ const ahoraTexto = () =>
 const mensajeError = crearMensajeError({
   23514: 'Algún dato no cumple el formato esperado. Revisa el monto y las fechas del periodo.',
   23503: 'El contrato de este pago ya no existe. Recarga la página e inténtalo de nuevo.',
+  P0001: 'Este pago ya está anulado y no se puede modificar.',
 });
 
 const COLUMNAS_PENDIENTES = [
@@ -64,6 +65,7 @@ export default function registrarPagos(Alpine) {
     errorCarga: '',
     busqueda: '',
     filtroMes: hoyISO().slice(0, 7), // 'YYYY-MM'; vacío = todos
+    filtroEstadoPago: 'vigentes', // 'vigentes' | 'anulados' | 'todos'
 
     modal: false,
     editandoId: null, // id del pago que se está editando (null = pago nuevo)
@@ -78,7 +80,9 @@ export default function registrarPagos(Alpine) {
     qrSvg: '',
     impresoEn: '',
     verificarHost: window.location.host,
-    confirmandoEliminar: false,
+    confirmandoEliminar: false, // paso de confirmación para anular el pago
+    motivoAnulacion: '',
+    errorAnulacion: '',
     puedeConfirmar: false, // se habilita un momento después de pedir la confirmación
     _timerConfirmar: null,
 
@@ -99,7 +103,7 @@ export default function registrarPagos(Alpine) {
       const bloquear = () => document.body.classList.toggle('modal-abierto', this.modal || !!this.recibo);
       this.$watch('modal', bloquear);
       this.$watch('recibo', bloquear);
-      this.iniciarTabla('busqueda', 'filtroMes', 'vista');
+      this.iniciarTabla('busqueda', 'filtroMes', 'vista', 'filtroEstadoPago');
       // Cada vista tiene su propio orden de arranque
       this.$watch('vista', () => {
         this.orden = this.vista === 'pendientes' ? { col: 'atraso', dir: 'desc' } : { col: 'fecha', dir: 'desc' };
@@ -118,7 +122,7 @@ export default function registrarPagos(Alpine) {
       let consulta = supabase
         .from('pagos')
         .select(`
-          id, contrato_id, fecha_pago, monto, periodo_inicio, periodo_fin, metodo_pago, notas,
+          id, contrato_id, fecha_pago, monto, periodo_inicio, periodo_fin, metodo_pago, notas, anulado_en, motivo_anulacion,
           recibos(folio, fecha_emision, codigo),
           contratos(frecuencia_pago, unidades(identificador, nivel, propiedad_id, propiedades(nombre)), arrendatarios(nombre))
         `)
@@ -159,6 +163,7 @@ export default function registrarPagos(Alpine) {
         const u = p.contratos?.unidades;
         return {
           ...p,
+          anulado: !!p.anulado_en,
           folio: r?.folio ?? '—',
           fechaEmision: r?.fecha_emision ?? null,
           codigo: r?.codigo ?? '',
@@ -197,13 +202,21 @@ export default function registrarPagos(Alpine) {
 
     get filtrados() {
       const q = normalizar(this.busqueda).trim();
-      if (!q) return this.lista;
-      return this.lista.filter((p) =>
+      const estado = this.filtroEstadoPago;
+      const base = this.lista.filter((p) =>
+        estado === 'todos' || (estado === 'anulados' ? p.anulado : !p.anulado));
+      if (!q) return base;
+      return base.filter((p) =>
         normalizar([p.arrendatarioNombre, p.propiedadNombre, p.unidadTexto, p.folio].join(' ')).includes(q));
     },
 
+    // Los pagos anulados se listan pero no cuentan como cobrados
+    get vigentes() {
+      return this.filtrados.filter((p) => !p.anulado);
+    },
+
     get total() {
-      return this.filtrados.reduce((s, p) => s + Number(p.monto), 0);
+      return this.vigentes.reduce((s, p) => s + Number(p.monto), 0);
     },
 
     get resumen() {
@@ -212,8 +225,11 @@ export default function registrarPagos(Alpine) {
         const n = this.pendientes.length;
         return n === 0 ? 'Todo al corriente' : n === 1 ? '1 renta por cobrar' : `${n} rentas por cobrar`;
       }
-      const n = this.filtrados.length;
-      return `${n === 1 ? '1 pago' : `${n} pagos`} · ${formatoMoneda(this.total)}`;
+      const n = this.vigentes.length;
+      const anulados = this.filtrados.length - n;
+      if (this.filtroEstadoPago === 'anulados') return anulados === 1 ? '1 pago anulado' : `${anulados} pagos anulados`;
+      return `${n === 1 ? '1 pago' : `${n} pagos`} · ${formatoMoneda(this.total)}`
+        + (anulados ? ` · ${anulados === 1 ? '1 anulado' : `${anulados} anulados`}` : '');
     },
 
     get pendientesFiltrados() {
@@ -258,6 +274,10 @@ export default function registrarPagos(Alpine) {
     emisionISO(r) {
       return r.fechaEmision ? aISO(new Date(r.fechaEmision)) : r.fecha_pago;
     },
+    // Fecha local en que se anuló el pago (viene como instante UTC)
+    anuladoFecha(r) {
+      return r.anulado_en ? this.fechaLarga(aISO(new Date(r.anulado_en))) : '';
+    },
     fechaLarga: (iso) => formatoFecha(iso, { day: 'numeric', month: 'long', year: 'numeric' }),
     letras: montoEnLetras,
 
@@ -284,6 +304,7 @@ export default function registrarPagos(Alpine) {
 
     // Abre el formulario con los datos de un pago ya registrado
     editar(p) {
+      if (p.anulado) return;
       this.cerrarRecibo();
       this.editandoId = p.id;
       this.editandoEtiqueta = `${p.arrendatarioNombre} · ${p.propiedadNombre} · ${p.unidadTexto}`;
@@ -429,9 +450,11 @@ export default function registrarPagos(Alpine) {
     },
 
     // Paso 1: muestra el aviso. El botón de confirmar se habilita hasta 1.2 s después,
-    // para que un doble clic accidental no elimine el pago.
+    // para que un doble clic accidental no anule el pago.
     pedirEliminar() {
       this.confirmandoEliminar = true;
+      this.motivoAnulacion = '';
+      this.errorAnulacion = '';
       this.puedeConfirmar = false;
       clearTimeout(this._timerConfirmar);
       this._timerConfirmar = setTimeout(() => { this.puedeConfirmar = true; }, 1200);
@@ -439,30 +462,46 @@ export default function registrarPagos(Alpine) {
 
     cancelarEliminar() {
       clearTimeout(this._timerConfirmar);
+      this.errorAnulacion = '';
       this.confirmandoEliminar = false;
       this.puedeConfirmar = false;
     },
 
-    // Paso 2: elimina de verdad
+    // Paso 2: anula el pago. No se borra: conserva su folio y su historia, deja de contar como cobrado
+    // y su recibo queda marcado como anulado. Si hay que cobrar de nuevo, se registra un pago nuevo.
     async eliminar() {
       if (!this.confirmandoEliminar || !this.puedeConfirmar || this.guardando) return;
 
+      const motivo = limpiar(this.motivoAnulacion);
+      if (!motivo || motivo.length < 3) {
+        this.errorAnulacion = 'Escribe el motivo de la anulación.';
+        this.$nextTick(() => this.$refs.motivoAnulacion?.focus());
+        return;
+      }
+      this.errorAnulacion = '';
+
       this.guardando = true;
-      // El recibo se elimina en cascada junto con el pago
-      const { error } = await supabase.from('pagos').delete().eq('id', this.recibo.id);
+      const { data, error } = await supabase
+        .from('pagos')
+        .update({ anulado_en: new Date().toISOString(), motivo_anulacion: motivo })
+        .eq('id', this.recibo.id)
+        .is('anulado_en', null)
+        .select('id');
       this.guardando = false;
 
-      if (error) {
-        console.error(error);
+      if (error || !data?.length) {
+        if (error) console.error(error);
         this.cancelarEliminar();
-        this.avisar('No se pudo eliminar el pago.');
+        this.avisar(error ? 'No se pudo anular el pago.' : 'Este pago ya estaba anulado.');
+        await this.cargar(true);
         return;
       }
 
+      const id = this.recibo.id;
       this.cancelarEliminar();
-      this.cerrarRecibo();
       await this.cargar(true);
-      this.avisar('Pago eliminado');
+      this.recibo = this.lista.find((p) => p.id === id) ?? null; // se queda abierto, ya marcado como anulado
+      this.avisar('Pago anulado');
     },
   }));
 }

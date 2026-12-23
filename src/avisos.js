@@ -41,6 +41,7 @@ export async function cargarAvisos() {
       supabase
         .from("pagos")
         .select("fecha_pago, monto")
+        .is("anulado_en", null)
         .gte("fecha_pago", desdeSerie)
         .order("fecha_pago")
         .order("id"),
@@ -76,6 +77,7 @@ export async function cargarAvisos() {
     const { data: periodos } = await supabase
       .from("pagos")
       .select("contrato_id, periodo_inicio, periodo_fin")
+      .is("anulado_en", null)
       .in("contrato_id", conAtraso.map((c) => c.id))
       .gt("periodo_fin", desde);
     for (const p of periodos ?? []) {

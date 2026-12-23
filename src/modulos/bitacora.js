@@ -40,6 +40,7 @@ const CAMPOS = {
   tipo: 'Tipo', nivel: 'Nivel', identificador: 'Identificador', dimensiones_m2: 'Superficie (m²)',
   renta_referencia: 'Renta de referencia', en_mantenimiento: 'En mantenimiento', porcentaje: 'Porcentaje',
   cp: 'Código postal', colonia: 'Colonia', rfc: 'RFC', curp: 'CURP',
+  anulado_en: 'Anulado el', motivo_anulacion: 'Motivo de la anulación',
 };
 
 // Campos que no aportan al leer una fila completa
@@ -59,6 +60,7 @@ function formatearValor(clave, v) {
   if (typeof v === 'boolean') return v ? 'Sí' : 'No';
   if (typeof v === 'number' && MONEDA.test(clave)) return formatoMoneda(v);
   if (typeof v === 'string' && FECHA.test(v)) return formatoFecha(v, { day: 'numeric', month: 'short', year: 'numeric' });
+  if (clave === 'anulado_en') return new Date(v).toLocaleString('es-MX', { dateStyle: 'long', timeStyle: 'short' });
   if (typeof v === 'string') {
     const t = v.replace(/_/g, ' ');
     return t.charAt(0).toUpperCase() + t.slice(1);
@@ -188,7 +190,13 @@ export default function registrarBitacora(Alpine) {
       this.aplicar();
     },
 
+    // Un cambio que solo marca el pago como anulado
+    esAnulacion(m) {
+      return m.tabla === 'pagos' && m.accion === 'UPDATE' && !!m.cambios?.anulado_en;
+    },
+
     titulo(m) {
+      if (this.esAnulacion(m)) return 'Anuló un pago';
       const e = ENTIDADES[m.tabla];
       return e ? `${VERBOS[m.accion]} ${e.art} ${e.nombre}` : `${VERBOS[m.accion]} en ${m.tabla}`;
     },
@@ -207,6 +215,7 @@ export default function registrarBitacora(Alpine) {
     },
 
     accionEtiqueta(m) {
+      if (this.esAnulacion(m)) return 'Anulación';
       return { INSERT: 'Alta', UPDATE: 'Cambio', DELETE: 'Eliminación' }[m.accion] ?? m.accion;
     },
 
@@ -225,7 +234,7 @@ export default function registrarBitacora(Alpine) {
 
     // Se marca como importante lo que mueve dinero y se elimina
     esImportante(m) {
-      return m.accion === 'DELETE' && (m.tabla === 'pagos' || m.tabla === 'contratos');
+      return this.esAnulacion(m) || (m.accion === 'DELETE' && (m.tabla === 'pagos' || m.tabla === 'contratos'));
     },
 
     abrir(m) {

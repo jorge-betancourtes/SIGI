@@ -74,6 +74,11 @@
             <p class="text-xs text-neutral-400">Compara estos datos con el recibo en papel. Si no coinciden, el papel fue alterado.</p>
           </div>
 
+          <div x-show="resultado?.estado === 'anulado'" class="card space-y-2">
+            <p class="font-semibold text-white">Recibo anulado</p>
+            <p class="text-sm text-neutral-400">El recibo <span class="font-mono" x-text="resultado?.folio"></span> fue anulado y ya no es válido como comprobante de pago. Consulta con el administrador.</p>
+          </div>
+
           <div x-show="resultado?.estado === 'alterado'" class="card space-y-2">
             <p class="font-semibold text-white">Recibo con datos modificados</p>
             <p class="text-sm text-neutral-400">El código corresponde a este folio, pero los datos del pago cambiaron después de emitirlo. No lo aceptes como válido y consulta con el administrador.</p>
@@ -81,7 +86,7 @@
 
           <div x-show="resultado?.estado === 'invalido'" class="card space-y-2">
             <p class="font-semibold text-white">No se pudo verificar</p>
-            <p class="text-sm text-neutral-400">El folio y el código no coinciden con ningún recibo emitido (o el pago fue cancelado). Revisa que estén bien escritos; si es así, el recibo no es válido.</p>
+            <p class="text-sm text-neutral-400">El folio y el código no coinciden con ningún recibo emitido. Revisa que estén bien escritos; si es así, el recibo no es válido.</p>
           </div>
         </div>
       </div>
