@@ -277,6 +277,26 @@
   .nivel-header {
     @apply bg-white/5 px-4 py-2 text-xs font-semibold uppercase tracking-wider text-neutral-400;
   }
+
+  /* ---------- Reportes: grupos y secciones numeradas ---------- */
+  .rep-grupo {
+    @apply border-b border-white/10 pb-2;
+  }
+  .rep-grupo h3 {
+    @apply text-xs font-semibold uppercase tracking-[0.16em] text-neutral-300;
+  }
+  .rep-grupo p {
+    @apply mt-0.5 text-sm text-neutral-500;
+  }
+  .rep-num {
+    @apply flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white text-sm font-semibold text-neutral-900;
+  }
+  .rep-titulo {
+    @apply text-lg font-semibold tracking-tight sm:text-xl;
+  }
+  .rep-sub {
+    @apply mt-0.5 text-sm text-neutral-400;
+  }
 }
 
 /* ---------- Tema claro ----------

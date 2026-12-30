@@ -18,6 +18,16 @@ const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'o
 const ESTADOS = { pendiente: 'Pendiente', en_proceso: 'En proceso', hecho: 'Hecho' };
 const FRECUENCIAS = { diario: 'diario', semanal: 'semanal', quincenal: 'quincenal', mensual: 'mensual' };
 
+// Secciones de la pantalla (para el índice "Ir a:")
+const SECCIONES = [
+  { id: 'rep-dinero', num: 1, corto: 'Dinero' },
+  { id: 'rep-origen', num: 2, corto: 'De dónde viene' },
+  { id: 'rep-gastos', num: 3, corto: 'Gastos' },
+  { id: 'rep-cobranza', num: 4, corto: 'Por cobrar' },
+  { id: 'rep-ocupacion', num: 5, corto: 'Ocupación' },
+  { id: 'rep-abiertos', num: 6, corto: 'Trabajos abiertos' },
+];
+
 const moneda0 = (v) =>
   Number(v ?? 0).toLocaleString('es-MX', { style: 'currency', currency: 'MXN', maximumFractionDigits: 0 });
 const moneda2 = (v) => Number(v ?? 0).toLocaleString('es-MX', { style: 'currency', currency: 'MXN' });
@@ -107,6 +117,7 @@ function agrupar(lista, claveFn, campo) {
 export default function registrarReportes(Alpine) {
   Alpine.data('reportes', () => ({
     presets: PRESETS,
+    secciones: SECCIONES,
     preset: 'mes',
     desde: '',
     hasta: '',
@@ -397,6 +408,7 @@ export default function registrarReportes(Alpine) {
 
         serie,
         serieMax,
+        granularidad: diasEntre(this.desde, this.hasta) <= 62 ? 'semana' : 'mes',
 
         ocupacion: {
           ocupadas: ocupadas.length,
@@ -441,7 +453,7 @@ export default function registrarReportes(Alpine) {
     diasTexto: (n) => (n === 1 ? '1 día' : `${n} días`),
 
     delta(actual, previo) {
-      if (!previo) return actual ? 'Sin periodo previo' : '—';
+      if (!previo) return '—';
       const d = ((actual - previo) / Math.abs(previo)) * 100;
       if (Math.abs(d) < 0.5) return '= igual';
       return `${d > 0 ? '▲' : '▼'} ${Math.abs(Math.round(d))}%`;
@@ -450,6 +462,69 @@ export default function registrarReportes(Alpine) {
     alto(valor) {
       const pct = (valor / this.res.serieMax) * 100;
       return valor > 0 ? `height:${Math.max(pct, 1.5)}%` : 'height:0';
+    },
+
+    // ---------- Textos de apoyo para leer el reporte en pantalla ----------
+
+    // Periodo con el que se compara (el inmediato anterior, de la misma duración)
+    get periodoPrevioTexto() {
+      const [pd, ph] = periodoAnterior(this.desde, this.hasta);
+      const f = { day: 'numeric', month: 'short', year: 'numeric' };
+      return `${formatoFecha(pd, f)} al ${formatoFecha(ph, f)}`;
+    },
+
+    // Lo más importante en frases sencillas (lo primero que se lee)
+    get resumenFrases() {
+      const r = this.res;
+      if (!r) return [];
+      const cuenta = (n, uno, varios) => (n === 1 ? `1 ${uno}` : `${n} ${varios}`);
+      const filas = [
+        {
+          titulo: 'Ingresos',
+          texto: r.nPagos
+            ? `Se cobraron ${moneda0(r.ingresos)} de renta en ${cuenta(r.nPagos, 'pago', 'pagos')}.`
+            : 'No se registraron pagos en este periodo.',
+        },
+        {
+          titulo: 'Gastos',
+          texto: r.gastos > 0
+            ? `Se gastaron ${moneda0(r.gastos)} en mantenimiento (${cuenta(r.nGastos, 'trabajo', 'trabajos')}).`
+            : 'No hubo gastos de mantenimiento con costo en este periodo.',
+        },
+      ];
+      if (r.nPagos || r.gastos > 0) {
+        filas.push({
+          titulo: 'Resultado',
+          texto: r.neto >= 0
+            ? `Después de los gastos quedaron ${moneda0(r.neto)}.`
+            : `Los gastos superaron a los ingresos por ${moneda0(-r.neto)}.`,
+        });
+      }
+      filas.push({
+        titulo: 'Por cobrar hoy',
+        texto: r.cobranza.n
+          ? `Hay ${cuenta(r.cobranza.n, 'contrato', 'contratos')} con renta pendiente, por unos ${moneda0(r.cobranza.adeudo)} (estimado).`
+          : 'Todas las rentas están al corriente.',
+      });
+      filas.push({
+        titulo: 'Ocupación hoy',
+        texto: r.ocupacion.total
+          ? `${r.ocupacion.ocupadas} de ${r.ocupacion.total} unidades están rentadas (${this.pct0(r.ocupacion.pct)}).`
+          : 'Aún no hay unidades registradas.',
+      });
+      if (r.abiertos) {
+        filas.push({
+          titulo: 'Mantenimiento',
+          texto: r.abiertos === 1
+            ? 'Hay 1 trabajo de mantenimiento pendiente o en proceso.'
+            : `Hay ${r.abiertos} trabajos de mantenimiento pendientes o en proceso.`,
+        });
+      }
+      return filas;
+    },
+
+    irASeccion(id) {
+      document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     },
 
     // Detalle para el reporte impreso: pagos y gastos del periodo y la propiedad elegidos

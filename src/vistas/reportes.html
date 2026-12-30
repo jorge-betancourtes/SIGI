@@ -62,267 +62,465 @@
   </div>
 
   <template x-if="!cargando && res">
-    <div class="mt-6 print:hidden" :class="cargandoPeriodo && 'opacity-60 transition'">
+    <div class="mt-6 space-y-10 print:hidden" :class="cargandoPeriodo && 'opacity-60 transition'">
 
-      <!-- Indicadores -->
-      <div class="grid grid-cols-2 gap-3 lg:grid-cols-3 print:grid-cols-3">
-        <div class="panel p-4">
-          <p class="text-xs uppercase tracking-wider text-neutral-400">Ingresos</p>
-          <p class="mt-2 text-xl font-semibold sm:text-2xl" x-text="moneda0(res.ingresos)"></p>
-          <p class="mt-1 text-xs text-neutral-500">
-            <span x-text="res.nPagos === 1 ? '1 pago' : res.nPagos + ' pagos'"></span>
-            · <span x-text="delta(res.ingresos, res.ingresosPrev)"></span>
-          </p>
+      <!-- En pocas palabras -->
+      <section class="panel" aria-labelledby="rep-palabras">
+        <div class="border-b border-white/10 px-4 py-3 sm:px-5">
+          <h3 id="rep-palabras" class="text-base font-semibold">En pocas palabras</h3>
+          <p class="mt-0.5 text-xs text-neutral-400">Lo más importante en frases sencillas. El detalle está en las secciones de abajo.</p>
         </div>
-
-        <div class="panel p-4">
-          <p class="text-xs uppercase tracking-wider text-neutral-400">Gastos</p>
-          <p class="mt-2 text-xl font-semibold sm:text-2xl" x-text="moneda0(res.gastos)"></p>
-          <p class="mt-1 text-xs text-neutral-500">
-            <span x-text="res.nGastos === 1 ? '1 trabajo' : res.nGastos + ' trabajos'"></span>
-            · <span x-text="delta(res.gastos, res.gastosPrev)"></span>
-          </p>
-        </div>
-
-        <div class="panel col-span-2 p-4 lg:col-span-1 print:col-span-1">
-          <p class="text-xs uppercase tracking-wider text-neutral-400">Neto</p>
-          <p class="mt-2 text-xl font-semibold sm:text-2xl" x-text="moneda0(res.neto)"></p>
-          <p class="mt-1 text-xs text-neutral-500">Ingresos menos gastos · <span x-text="delta(res.neto, res.netoPrev)"></span></p>
-        </div>
-
-        <div class="panel p-4">
-          <p class="text-xs uppercase tracking-wider text-neutral-400">Ocupación</p>
-          <p class="mt-2 text-xl font-semibold sm:text-2xl" x-text="res.ocupacion.total ? pct0(res.ocupacion.pct) : '—'"></p>
-          <p class="mt-1 text-xs text-neutral-500"><span x-text="res.ocupacion.ocupadas"></span> de <span x-text="res.ocupacion.total"></span> unidades rentadas</p>
-        </div>
-
-        <a href="#/pagos" class="panel no-imprimir block p-4 transition hover:bg-white/5">
-          <p class="text-xs uppercase tracking-wider text-neutral-400">Por cobrar ahora</p>
-          <p class="mt-2 text-xl font-semibold sm:text-2xl" x-text="moneda0(res.cobranza.adeudo)"></p>
-          <p class="mt-1 text-xs text-neutral-500"><span x-text="res.cobranza.n === 1 ? '1 contrato' : res.cobranza.n + ' contratos'"></span> · estimado</p>
-        </a>
-
-        <a href="#/mantenimientos" class="panel no-imprimir col-span-2 block p-4 transition hover:bg-white/5 lg:col-span-1">
-          <p class="text-xs uppercase tracking-wider text-neutral-400">Trabajos abiertos</p>
-          <p class="mt-2 text-xl font-semibold sm:text-2xl" x-text="res.abiertos"></p>
-          <p class="mt-1 text-xs text-neutral-500">Pendientes o en proceso</p>
-        </a>
-      </div>
-
-      <!-- Gráfica -->
-      <div class="panel mt-4 p-3.5 sm:p-5">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <h3 class="text-sm font-semibold">Ingresos y gastos</h3>
-          <div class="flex items-center gap-4 text-xs text-neutral-400">
-            <span class="flex items-center gap-1.5"><span class="barra-ing inline-block h-2.5 w-2.5 rounded-sm bg-white"></span>Ingresos</span>
-            <span class="flex items-center gap-1.5"><span class="barra-gas inline-block h-2.5 w-2.5 rounded-sm bg-neutral-500"></span>Gastos</span>
-          </div>
-        </div>
-
-        <p x-show="res.ingresos === 0 && res.gastos === 0" class="py-10 text-center text-sm text-neutral-400">No hay pagos ni gastos en este periodo.</p>
-
-        <div x-show="res.ingresos > 0 || res.gastos > 0" class="mt-4 overflow-x-auto">
-          <div class="flex" :style="res.serie.length > 14 ? 'min-width:' + (res.serie.length * 30 + 44) + 'px' : ''">
-            <div class="flex h-36 w-11 shrink-0 flex-col justify-between pr-2 text-right text-[10px] leading-none text-neutral-500" aria-hidden="true">
-              <span x-text="compacto(res.serieMax)"></span>
-              <span x-text="compacto(res.serieMax / 2)"></span>
-              <span>0</span>
+        <dl class="divide-y divide-white/10">
+          <template x-for="f in resumenFrases" :key="f.titulo">
+            <div class="grid gap-0.5 px-4 py-3 sm:grid-cols-[11rem_1fr] sm:gap-4 sm:px-5">
+              <dt class="text-xs font-semibold uppercase tracking-wider text-neutral-500 sm:pt-0.5" x-text="f.titulo"></dt>
+              <dd class="text-sm text-neutral-200" x-text="f.texto"></dd>
             </div>
-            <div class="relative flex-1">
-              <div class="pointer-events-none absolute inset-x-0 top-0 flex h-36 flex-col justify-between" aria-hidden="true">
-                <div class="border-t border-white/10"></div>
-                <div class="border-t border-white/10"></div>
-                <div class="border-t border-white/20"></div>
+          </template>
+        </dl>
+      </section>
+
+      <!-- Índice -->
+      <nav class="-mt-4" aria-label="Secciones del reporte">
+        <p class="mb-2 text-xs font-semibold uppercase tracking-wider text-neutral-500">Ir a una sección</p>
+        <div class="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
+          <template x-for="s in secciones" :key="s.id">
+            <button type="button" class="inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-full bg-neutral-900 py-1.5 pl-1.5 pr-3.5 text-sm font-medium text-neutral-200 shadow-sm shadow-black/30 ring-1 ring-inset ring-white/25 transition hover:bg-white/10 hover:text-white hover:ring-white/45 focus:outline-none focus-visible:ring-2 focus-visible:ring-white" @click="irASeccion(s.id)">
+              <span class="flex h-5 w-5 items-center justify-center rounded-full bg-white/15 text-xs font-semibold" x-text="s.num"></span>
+              <span x-text="s.corto"></span>
+            </button>
+          </template>
+        </div>
+      </nav>
+
+
+      <!-- ===================== PARTE A: lo que pasó en el periodo ===================== -->
+      <div class="space-y-8">
+        <div class="rep-grupo">
+          <h3>Lo que pasó en el periodo</h3>
+          <p>Estas secciones cambian con las fechas que elijas arriba.</p>
+        </div>
+
+        <!-- 1. Dinero del periodo -->
+        <section id="rep-dinero" class="scroll-mt-20" aria-labelledby="rep-dinero-t">
+          <div class="mb-3 flex items-start gap-3">
+            <span class="rep-num" aria-hidden="true">1</span>
+            <div>
+              <h4 id="rep-dinero-t" class="rep-titulo">Dinero del periodo</h4>
+              <p class="rep-sub">Cuánto se cobró de renta, cuánto se gastó en mantenimiento y cuánto quedó.</p>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="hidden grid-cols-[minmax(0,1fr)_9rem_9rem_7rem] gap-x-4 border-b border-white/10 bg-white/5 px-5 py-2.5 text-xs font-semibold uppercase tracking-wider text-neutral-400 sm:grid">
+              <span>Concepto</span>
+              <span class="text-right">Este periodo</span>
+              <span class="text-right">Periodo anterior</span>
+              <span class="text-right">Cambio</span>
+            </div>
+
+            <div class="divide-y divide-white/10">
+              <!-- Ingresos -->
+              <div class="grid grid-cols-[1fr_auto] items-baseline gap-x-4 gap-y-1 px-4 py-3.5 sm:grid-cols-[minmax(0,1fr)_9rem_9rem_7rem] sm:px-5">
+                <div class="min-w-0">
+                  <p class="font-medium">Ingresos</p>
+                  <p class="text-xs text-neutral-400">Rentas cobradas · <span x-text="res.nPagos === 1 ? '1 pago' : res.nPagos + ' pagos'"></span></p>
+                </div>
+                <p class="text-right text-lg font-semibold sm:text-base" x-text="moneda0(res.ingresos)"></p>
+                <p class="hidden text-right text-neutral-400 sm:block" x-text="moneda0(res.ingresosPrev)"></p>
+                <p class="hidden text-right text-neutral-400 sm:block" x-text="delta(res.ingresos, res.ingresosPrev)"></p>
+                <p class="col-span-2 text-xs text-neutral-500 sm:hidden">Periodo anterior: <span x-text="moneda0(res.ingresosPrev)"></span> · <span x-text="delta(res.ingresos, res.ingresosPrev)"></span></p>
               </div>
-              <div class="relative flex gap-0.5 sm:gap-1">
-                <template x-for="c in res.serie" :key="c.desde">
-                  <div class="flex min-w-0 flex-1 flex-col items-center">
-                    <div class="flex h-36 w-full items-end justify-center gap-0.5">
-                      <div class="barra-ing w-full max-w-4 rounded-t-sm bg-white" :style="alto(c.ingresos)"
-                           :title="c.etiqueta + ' · Ingresos ' + moneda0(c.ingresos)"></div>
-                      <div class="barra-gas w-full max-w-4 rounded-t-sm bg-neutral-500" :style="alto(c.gastos)"
-                           :title="c.etiqueta + ' · Gastos ' + moneda0(c.gastos)"></div>
+
+              <!-- Gastos -->
+              <div class="grid grid-cols-[1fr_auto] items-baseline gap-x-4 gap-y-1 px-4 py-3.5 sm:grid-cols-[minmax(0,1fr)_9rem_9rem_7rem] sm:px-5">
+                <div class="min-w-0">
+                  <p class="font-medium">Gastos</p>
+                  <p class="text-xs text-neutral-400">Mantenimiento · <span x-text="res.nGastos === 1 ? '1 trabajo' : res.nGastos + ' trabajos'"></span></p>
+                </div>
+                <p class="text-right text-lg font-semibold sm:text-base" x-text="moneda0(res.gastos)"></p>
+                <p class="hidden text-right text-neutral-400 sm:block" x-text="moneda0(res.gastosPrev)"></p>
+                <p class="hidden text-right text-neutral-400 sm:block" x-text="delta(res.gastos, res.gastosPrev)"></p>
+                <p class="col-span-2 text-xs text-neutral-500 sm:hidden">Periodo anterior: <span x-text="moneda0(res.gastosPrev)"></span> · <span x-text="delta(res.gastos, res.gastosPrev)"></span></p>
+              </div>
+
+              <!-- Resultado -->
+              <div class="grid grid-cols-[1fr_auto] items-baseline gap-x-4 gap-y-1 bg-white/5 px-4 py-3.5 sm:grid-cols-[minmax(0,1fr)_9rem_9rem_7rem] sm:px-5">
+                <div class="min-w-0">
+                  <p class="font-semibold">Resultado</p>
+                  <p class="text-xs text-neutral-400">Ingresos menos gastos</p>
+                </div>
+                <p class="text-right text-lg font-bold sm:text-base" x-text="moneda0(res.neto)"></p>
+                <p class="hidden text-right text-neutral-400 sm:block" x-text="moneda0(res.netoPrev)"></p>
+                <p class="hidden text-right text-neutral-400 sm:block" x-text="delta(res.neto, res.netoPrev)"></p>
+                <p class="col-span-2 text-xs text-neutral-500 sm:hidden">Periodo anterior: <span x-text="moneda0(res.netoPrev)"></span> · <span x-text="delta(res.neto, res.netoPrev)"></span></p>
+              </div>
+            </div>
+          </div>
+          <p class="mt-2 text-xs text-neutral-500">
+            El cambio compara contra el periodo anterior de la misma duración (<span x-text="periodoPrevioTexto"></span>). Un guion (—) significa que no hay con qué comparar.
+          </p>
+
+          <!-- Gráfica -->
+          <div class="panel mt-4 p-3.5 sm:p-5">
+            <div class="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <h5 class="text-sm font-semibold" x-text="'Ingresos y gastos por ' + res.granularidad"></h5>
+                <p class="mt-0.5 text-xs text-neutral-500" x-text="res.granularidad === 'semana' ? 'Cada barra es una semana; la etiqueta es el día en que empieza.' : 'Cada barra es un mes.'"></p>
+              </div>
+              <div class="flex items-center gap-4 text-xs text-neutral-400">
+                <span class="flex items-center gap-1.5"><span class="barra-ing inline-block h-2.5 w-2.5 rounded-sm bg-white"></span>Ingresos</span>
+                <span class="flex items-center gap-1.5"><span class="barra-gas inline-block h-2.5 w-2.5 rounded-sm bg-neutral-500"></span>Gastos</span>
+              </div>
+            </div>
+
+            <p x-show="res.ingresos === 0 && res.gastos === 0" class="py-10 text-center text-sm text-neutral-400">No hay pagos ni gastos en este periodo.</p>
+
+            <div x-show="res.ingresos > 0 || res.gastos > 0" class="mt-4 overflow-x-auto">
+              <div class="flex" :style="res.serie.length > 14 ? 'min-width:' + (res.serie.length * 30 + 44) + 'px' : ''">
+                <div class="flex h-36 w-11 shrink-0 flex-col justify-between pr-2 text-right text-[10px] leading-none text-neutral-500" aria-hidden="true">
+                  <span x-text="compacto(res.serieMax)"></span>
+                  <span x-text="compacto(res.serieMax / 2)"></span>
+                  <span>0</span>
+                </div>
+                <div class="relative flex-1">
+                  <div class="pointer-events-none absolute inset-x-0 top-0 flex h-36 flex-col justify-between" aria-hidden="true">
+                    <div class="border-t border-white/10"></div>
+                    <div class="border-t border-white/10"></div>
+                    <div class="border-t border-white/20"></div>
+                  </div>
+                  <div class="relative flex gap-0.5 sm:gap-1">
+                    <template x-for="c in res.serie" :key="c.desde">
+                      <div class="flex min-w-0 flex-1 flex-col items-center">
+                        <div class="flex h-36 w-full items-end justify-center gap-0.5">
+                          <div class="barra-ing w-full max-w-4 rounded-t-sm bg-white" :style="alto(c.ingresos)"
+                               :title="c.etiqueta + ' · Ingresos ' + moneda0(c.ingresos)"></div>
+                          <div class="barra-gas w-full max-w-4 rounded-t-sm bg-neutral-500" :style="alto(c.gastos)"
+                               :title="c.etiqueta + ' · Gastos ' + moneda0(c.gastos)"></div>
+                        </div>
+                        <span class="mt-1.5 h-4 max-w-full truncate text-[10px] text-neutral-400" x-text="c.etiqueta"></span>
+                      </div>
+                    </template>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <details class="mt-3" x-show="res.ingresos > 0 || res.gastos > 0" open>
+              <summary class="no-imprimir cursor-pointer py-2 text-xs text-neutral-400 hover:text-white" x-text="'Cifras por ' + res.granularidad"></summary>
+              <div class="mt-2 divide-y divide-white/10 text-sm">
+                <div class="grid grid-cols-4 gap-2 pb-2 text-[11px] uppercase tracking-wider text-neutral-500">
+                  <span x-text="res.granularidad === 'semana' ? 'Semana (inicia)' : 'Mes'"></span><span class="text-right">Ingresos</span><span class="text-right">Gastos</span><span class="text-right">Resultado</span>
+                </div>
+                <template x-for="c in res.serie.filter(x => x.ingresos > 0 || x.gastos > 0)" :key="c.desde">
+                  <div class="grid grid-cols-4 gap-2 py-2">
+                    <span class="text-neutral-400" x-text="c.etiqueta"></span>
+                    <span class="text-right" x-text="moneda0(c.ingresos)"></span>
+                    <span class="text-right text-neutral-400" x-text="moneda0(c.gastos)"></span>
+                    <span class="text-right font-medium" x-text="moneda0(c.ingresos - c.gastos)"></span>
+                  </div>
+                </template>
+              </div>
+            </details>
+          </div>
+        </section>
+
+        <!-- 2. De dónde viene el dinero -->
+        <section id="rep-origen" class="scroll-mt-20" aria-labelledby="rep-origen-t">
+          <div class="mb-3 flex items-start gap-3">
+            <span class="rep-num" aria-hidden="true">2</span>
+            <div>
+              <h4 id="rep-origen-t" class="rep-titulo">De dónde viene el dinero</h4>
+              <p class="rep-sub">Los ingresos del periodo repartidos por propiedad, por propietario y por forma de pago.</p>
+            </div>
+          </div>
+
+          <p x-show="res.nPagos === 0" class="panel p-5 text-center text-sm text-neutral-400">No hay pagos cobrados en este periodo.</p>
+
+          <div class="grid gap-4 lg:grid-cols-2">
+            <!-- Por propiedad -->
+            <div class="panel lg:col-span-2" x-show="res.porPropiedad.length > 0">
+              <div class="border-b border-white/10 px-4 py-3 sm:px-5">
+                <h5 class="text-sm font-semibold">Resultado por propiedad</h5>
+                <p class="mt-0.5 text-xs text-neutral-500">Lo que cobró cada propiedad, sus gastos y lo que quedó. La barra es su parte del total cobrado.</p>
+              </div>
+              <ul class="divide-y divide-white/10">
+                <template x-for="p in res.porPropiedad" :key="p.nombre">
+                  <li class="px-4 py-3.5 sm:px-5">
+                    <div class="flex items-baseline justify-between gap-3">
+                      <span class="truncate font-medium" x-text="p.nombre"></span>
+                      <span class="shrink-0 font-semibold" x-text="moneda0(p.total)"></span>
                     </div>
-                    <span class="mt-1.5 h-4 max-w-full truncate text-[10px] text-neutral-400" x-text="c.etiqueta"></span>
+                    <div class="mt-2 h-2 overflow-hidden rounded-full bg-white/10">
+                      <div class="barra-ing h-full rounded-full bg-white" :style="'width:' + p.pct + '%'"></div>
+                    </div>
+                    <p class="mt-1.5 text-xs text-neutral-500">
+                      <span x-text="pct0(p.pct)"></span> de los ingresos
+                      · Gastos <span x-text="moneda0(p.gastos)"></span>
+                      · Resultado <span class="text-neutral-300" x-text="moneda0(p.neto)"></span>
+                    </p>
+                  </li>
+                </template>
+              </ul>
+            </div>
+
+            <!-- Por propietario -->
+            <div class="panel" x-show="res.porPropietario.length > 0">
+              <div class="border-b border-white/10 px-4 py-3 sm:px-5">
+                <h5 class="text-sm font-semibold">Ingresos por propietario</h5>
+                <p class="mt-0.5 text-xs text-neutral-500">Cuánto le corresponde a cada propietario.</p>
+              </div>
+              <ul class="divide-y divide-white/10">
+                <template x-for="p in res.porPropietario" :key="p.nombre">
+                  <li class="flex items-center justify-between gap-3 px-4 py-3 sm:px-5">
+                    <span class="min-w-0 truncate" x-text="p.nombre"></span>
+                    <span class="shrink-0 text-right">
+                      <span class="font-semibold" x-text="moneda0(p.total)"></span>
+                      <span class="block text-xs text-neutral-500" x-text="pct0(p.pct)"></span>
+                    </span>
+                  </li>
+                </template>
+              </ul>
+              <p class="border-t border-white/10 px-4 py-3 text-xs text-neutral-500 sm:px-5">
+                Reparto según el porcentaje de copropiedad de cada propiedad<span x-show="res.hayRepartoIgual"> (donde no hay porcentajes, en partes iguales)</span>.
+              </p>
+            </div>
+
+            <!-- Forma de pago -->
+            <div class="panel" x-show="res.metodos.length > 0">
+              <div class="border-b border-white/10 px-4 py-3 sm:px-5">
+                <h5 class="text-sm font-semibold">Forma de pago</h5>
+                <p class="mt-0.5 text-xs text-neutral-500">Cómo pagaron los arrendatarios.</p>
+              </div>
+              <div class="space-y-4 p-4 sm:p-5">
+                <template x-for="m in res.metodos" :key="m.nombre">
+                  <div>
+                    <div class="flex items-baseline justify-between gap-3 text-sm">
+                      <span class="truncate" x-text="m.nombre"></span>
+                      <span class="shrink-0 text-neutral-300" x-text="moneda0(m.total) + ' · ' + pct0(m.pct)"></span>
+                    </div>
+                    <div class="mt-1.5 h-2 overflow-hidden rounded-full bg-white/10">
+                      <div class="barra-ing h-full rounded-full bg-white" :style="'width:' + m.pct + '%'"></div>
+                    </div>
                   </div>
                 </template>
               </div>
             </div>
           </div>
-        </div>
+        </section>
 
-        <details class="mt-3" x-show="res.ingresos > 0 || res.gastos > 0" open>
-          <summary class="no-imprimir cursor-pointer py-2 text-xs text-neutral-400 hover:text-white">Detalle por periodo</summary>
-          <div class="mt-2 divide-y divide-white/10 text-sm">
-            <div class="grid grid-cols-4 gap-2 pb-2 text-[11px] uppercase tracking-wider text-neutral-500">
-              <span>Periodo</span><span class="text-right">Ingresos</span><span class="text-right">Gastos</span><span class="text-right">Neto</span>
+        <!-- 3. Gastos de mantenimiento -->
+        <section id="rep-gastos" class="scroll-mt-20" aria-labelledby="rep-gastos-t">
+          <div class="mb-3 flex items-start gap-3">
+            <span class="rep-num" aria-hidden="true">3</span>
+            <div>
+              <h4 id="rep-gastos-t" class="rep-titulo">Gastos de mantenimiento</h4>
+              <p class="rep-sub">En qué se gastó durante el periodo.</p>
             </div>
-            <template x-for="c in res.serie.filter(x => x.ingresos > 0 || x.gastos > 0)" :key="c.desde">
-              <div class="grid grid-cols-4 gap-2 py-2">
-                <span class="text-neutral-400" x-text="c.etiqueta"></span>
-                <span class="text-right" x-text="moneda0(c.ingresos)"></span>
-                <span class="text-right text-neutral-400" x-text="moneda0(c.gastos)"></span>
-                <span class="text-right font-medium" x-text="moneda0(c.ingresos - c.gastos)"></span>
-              </div>
-            </template>
           </div>
-        </details>
+
+          <div class="panel">
+            <p x-show="res.gastosPorCategoria.length === 0" class="p-5 text-center text-sm text-neutral-400"
+               x-text="res.nGastos === 0 ? 'No hubo trabajos de mantenimiento en este periodo.' : 'Hubo trabajos, pero todavía no tienen costo capturado.'"></p>
+            <div class="space-y-4 p-4 sm:p-5" x-show="res.gastosPorCategoria.length > 0">
+              <template x-for="c in res.gastosPorCategoria" :key="c.nombre">
+                <div>
+                  <div class="flex items-baseline justify-between gap-3 text-sm">
+                    <span class="truncate" x-text="c.nombre"></span>
+                    <span class="shrink-0 text-neutral-300" x-text="moneda0(c.total) + ' · ' + pct0(c.pct)"></span>
+                  </div>
+                  <div class="mt-1.5 h-2 overflow-hidden rounded-full bg-white/10">
+                    <div class="barra-gas h-full rounded-full bg-neutral-400" :style="'width:' + c.pct + '%'"></div>
+                  </div>
+                </div>
+              </template>
+            </div>
+            <p x-show="res.sinCosto > 0" class="border-t border-white/10 px-4 py-3 text-xs text-neutral-500 sm:px-5"
+               x-text="res.sinCosto === 1 ? '1 trabajo del periodo aún no tiene costo capturado.' : res.sinCosto + ' trabajos del periodo aún no tienen costo capturado.'"></p>
+          </div>
+        </section>
       </div>
 
-      <div class="mt-4 grid gap-4 lg:grid-cols-2 print:grid-cols-2">
 
-        <!-- Por cobrar -->
-        <div class="panel">
-          <div class="flex items-center justify-between gap-3 border-b border-white/10 px-4 py-3">
-            <h3 class="text-sm font-semibold">Por cobrar</h3>
-            <span class="text-xs text-neutral-400" x-show="res.cobranza.n > 0" x-text="'≈ ' + moneda0(res.cobranza.adeudo)"></span>
-          </div>
-          <p x-show="res.cobranza.n === 0" class="p-5 text-center text-sm text-neutral-400">Todo al corriente.</p>
-          <ul class="divide-y divide-white/10">
-            <template x-for="c in res.cobranza.lista.slice(0, 8)" :key="c.id">
-              <li class="flex items-center gap-3 px-4 py-3">
-                <span class="min-w-0 flex-1">
-                  <span class="line-clamp-1 text-sm font-medium" x-text="c.arrendatario"></span>
-                  <span class="block truncate text-xs text-neutral-400" x-text="c.propiedadNombre + ' · ' + c.unidadTexto"></span>
-                  <span class="block text-xs text-neutral-500">
-                    <span x-text="diasTexto(c.dias_atraso)"></span> sin cubrir ·
-                    <span x-text="c.periodos === 1 ? '1 periodo' : c.periodos + ' periodos'"></span>
-                  </span>
-                </span>
-                <span class="badge shrink-0" x-text="moneda0(c.adeudo)"></span>
-              </li>
-            </template>
-          </ul>
-          <a href="#/pagos" x-show="res.cobranza.n > 0" class="no-imprimir block border-t border-white/10 px-4 py-3 text-center text-sm text-neutral-300 hover:bg-white/5">
-            <span x-text="res.cobranza.n > 8 ? 'Ver los ' + res.cobranza.n + ' en Pagos' : 'Ir a cobrar en Pagos'"></span>
-          </a>
+      <!-- ===================== PARTE B: cómo está hoy ===================== -->
+      <div class="space-y-8">
+        <div class="rep-grupo">
+          <h3>Cómo está hoy</h3>
+          <p>Situación al <span x-text="hoyTexto"></span>. No cambia con las fechas que elijas, solo con la propiedad.</p>
         </div>
 
-        <!-- Ocupación -->
-        <div class="panel">
-          <div class="flex items-center justify-between gap-3 border-b border-white/10 px-4 py-3">
-            <h3 class="text-sm font-semibold">Ocupación</h3>
-            <span class="text-xs text-neutral-400" x-text="res.ocupacion.ocupadas + ' de ' + res.ocupacion.total"></span>
+        <!-- 4. Rentas por cobrar -->
+        <section id="rep-cobranza" class="scroll-mt-20" aria-labelledby="rep-cobranza-t">
+          <div class="mb-3 flex items-start gap-3">
+            <span class="rep-num" aria-hidden="true">4</span>
+            <div>
+              <h4 id="rep-cobranza-t" class="rep-titulo">Rentas por cobrar</h4>
+              <p class="rep-sub">Rentas de periodos que ya empezaron y todavía no están pagadas. Es una estimación con la renta actual de cada contrato.</p>
+            </div>
           </div>
-          <p x-show="res.ocupacion.total === 0" class="p-5 text-center text-sm text-neutral-400">Aún no hay unidades registradas.</p>
-          <div class="space-y-4 p-4" x-show="res.ocupacion.total > 0">
-            <template x-for="p in res.ocupacion.porPropiedad" :key="p.nombre">
+
+          <div class="panel">
+            <div class="flex flex-wrap items-end justify-between gap-3 border-b border-white/10 px-4 py-3.5 sm:px-5">
               <div>
-                <div class="flex items-baseline justify-between gap-3 text-sm">
-                  <span class="truncate" x-text="p.nombre"></span>
-                  <span class="shrink-0 text-xs text-neutral-400" x-text="p.ocupadas + ' de ' + p.total + ' · ' + pct0(p.pct)"></span>
-                </div>
-                <div class="mt-1.5 h-2 overflow-hidden rounded-full bg-white/10">
-                  <div class="barra-ing h-full rounded-full bg-white" :style="'width:' + p.pct + '%'"></div>
-                </div>
+                <p class="text-xs uppercase tracking-wider text-neutral-400">Total estimado por cobrar</p>
+                <p class="mt-1 text-2xl font-semibold" x-text="moneda0(res.cobranza.adeudo)"></p>
               </div>
-            </template>
-          </div>
-          <div x-show="res.ocupacion.vacantes.length > 0" class="border-t border-white/10 p-4">
-            <p class="text-xs uppercase tracking-wider text-neutral-400">
-              Disponibles (<span x-text="res.ocupacion.vacantes.length"></span>)
-              <template x-if="res.ocupacion.rentaPerdida > 0">
-                <span class="normal-case tracking-normal"> · ≈ <span x-text="moneda0(res.ocupacion.rentaPerdida)"></span>/mes sin rentar</span>
-              </template>
-            </p>
-            <ul class="mt-2 space-y-1.5 text-sm">
-              <template x-for="v in res.ocupacion.vacantes.slice(0, 10)" :key="v.id">
-                <li class="flex justify-between gap-3">
-                  <span class="min-w-0 truncate text-neutral-300"><span x-text="v.propiedad"></span> · <span x-text="v.unidad"></span></span>
-                  <span class="shrink-0 text-neutral-500" x-text="v.renta === null ? '—' : moneda0(v.renta)"></span>
-                </li>
-              </template>
-            </ul>
-            <p class="mt-2 text-xs text-neutral-500" x-show="res.ocupacion.vacantes.length > 10" x-text="'y ' + (res.ocupacion.vacantes.length - 10) + ' más'"></p>
-          </div>
-        </div>
+              <p class="text-sm text-neutral-400" x-show="res.cobranza.n > 0"
+                 x-text="res.cobranza.n === 1 ? '1 contrato con renta pendiente' : res.cobranza.n + ' contratos con renta pendiente'"></p>
+            </div>
 
-        <!-- Por propiedad -->
-        <div class="panel lg:col-span-2 print:col-span-2" x-show="res.porPropiedad.length > 0">
-          <div class="border-b border-white/10 px-4 py-3"><h3 class="text-sm font-semibold">Resultado por propiedad</h3></div>
-          <ul class="divide-y divide-white/10">
-            <template x-for="p in res.porPropiedad" :key="p.nombre">
-              <li class="px-4 py-3.5">
-                <div class="flex items-baseline justify-between gap-3">
-                  <span class="truncate font-medium" x-text="p.nombre"></span>
-                  <span class="shrink-0 font-semibold" x-text="moneda0(p.total)"></span>
-                </div>
-                <div class="mt-2 h-2 overflow-hidden rounded-full bg-white/10">
-                  <div class="barra-ing h-full rounded-full bg-white" :style="'width:' + p.pct + '%'"></div>
-                </div>
-                <p class="mt-1.5 text-xs text-neutral-500">
-                  <span x-text="pct0(p.pct)"></span> de los ingresos
-                  · Gastos <span x-text="moneda0(p.gastos)"></span>
-                  · Neto <span class="text-neutral-300" x-text="moneda0(p.neto)"></span>
+            <p x-show="res.cobranza.n === 0" class="p-5 text-center text-sm text-neutral-400">Todo al corriente: no hay rentas pendientes.</p>
+
+            <div x-show="res.cobranza.n > 0">
+              <div class="hidden border-b border-white/10 bg-white/5 px-5 py-2 text-xs font-semibold uppercase tracking-wider text-neutral-400 sm:grid sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1.2fr)_7rem_5rem_7rem] sm:gap-x-4">
+                <span>Arrendatario</span>
+                <span>Propiedad · Unidad</span>
+                <span class="text-right">Sin cubrir</span>
+                <span class="text-right">Periodos</span>
+                <span class="text-right">Adeudo</span>
+              </div>
+              <ul class="divide-y divide-white/10">
+                <template x-for="c in res.cobranza.lista.slice(0, 8)" :key="c.id">
+                  <li class="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-0.5 px-4 py-3 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1.2fr)_7rem_5rem_7rem] sm:px-5">
+                    <p class="min-w-0 truncate text-sm font-medium sm:col-start-1 sm:row-start-1" x-text="c.arrendatario"></p>
+                    <span class="badge justify-self-end sm:col-start-5 sm:row-start-1" x-text="moneda0(c.adeudo)"></span>
+                    <p class="col-span-2 min-w-0 truncate text-xs text-neutral-400 sm:col-span-1 sm:col-start-2 sm:row-start-1 sm:text-sm" x-text="c.propiedadNombre + ' · ' + c.unidadTexto"></p>
+                    <p class="col-span-2 text-xs text-neutral-500 sm:hidden">
+                      <span x-text="diasTexto(c.dias_atraso)"></span> sin cubrir ·
+                      <span x-text="c.periodos === 1 ? '1 periodo' : c.periodos + ' periodos'"></span>
+                    </p>
+                    <p class="hidden text-right text-sm text-neutral-300 sm:col-start-3 sm:row-start-1 sm:block" x-text="diasTexto(c.dias_atraso)"></p>
+                    <p class="hidden text-right text-sm text-neutral-300 sm:col-start-4 sm:row-start-1 sm:block" x-text="c.periodos"></p>
+                  </li>
+                </template>
+              </ul>
+              <a href="#/pagos" class="no-imprimir block border-t border-white/10 px-4 py-3 text-center text-sm text-neutral-300 hover:bg-white/5">
+                <span x-text="res.cobranza.n > 8 ? 'Ver los ' + res.cobranza.n + ' en Pagos' : 'Ir a cobrar en Pagos'"></span>
+              </a>
+            </div>
+          </div>
+        </section>
+
+        <!-- 5. Ocupación -->
+        <section id="rep-ocupacion" class="scroll-mt-20" aria-labelledby="rep-ocupacion-t">
+          <div class="mb-3 flex items-start gap-3">
+            <span class="rep-num" aria-hidden="true">5</span>
+            <div>
+              <h4 id="rep-ocupacion-t" class="rep-titulo">Ocupación de las unidades</h4>
+              <p class="rep-sub">Cuántas unidades tienen un contrato vigente (están rentadas) y cuáles están disponibles.</p>
+            </div>
+          </div>
+
+          <p x-show="res.ocupacion.total === 0" class="panel p-5 text-center text-sm text-neutral-400">Aún no hay unidades registradas.</p>
+
+          <div class="grid gap-4 lg:grid-cols-2" x-show="res.ocupacion.total > 0">
+            <!-- Rentadas -->
+            <div class="panel">
+              <div class="border-b border-white/10 px-4 py-3.5 sm:px-5">
+                <p class="text-xs uppercase tracking-wider text-neutral-400">Unidades rentadas</p>
+                <p class="mt-1 text-2xl font-semibold">
+                  <span x-text="res.ocupacion.ocupadas"></span> de <span x-text="res.ocupacion.total"></span>
+                  <span class="ml-1 text-base font-normal text-neutral-400" x-text="'· ' + pct0(res.ocupacion.pct)"></span>
                 </p>
-              </li>
-            </template>
-          </ul>
-        </div>
-
-        <!-- Gastos por categoría -->
-        <div class="panel">
-          <div class="border-b border-white/10 px-4 py-3"><h3 class="text-sm font-semibold">Gastos por categoría</h3></div>
-          <p x-show="res.gastosPorCategoria.length === 0" class="p-5 text-center text-sm text-neutral-400">Sin gastos con costo en este periodo.</p>
-          <div class="space-y-4 p-4" x-show="res.gastosPorCategoria.length > 0">
-            <template x-for="c in res.gastosPorCategoria" :key="c.nombre">
-              <div>
-                <div class="flex items-baseline justify-between gap-3 text-sm">
-                  <span class="truncate" x-text="c.nombre"></span>
-                  <span class="shrink-0 text-neutral-300" x-text="moneda0(c.total) + ' · ' + pct0(c.pct)"></span>
-                </div>
-                <div class="mt-1.5 h-2 overflow-hidden rounded-full bg-white/10">
-                  <div class="barra-gas h-full rounded-full bg-neutral-400" :style="'width:' + c.pct + '%'"></div>
+                <div class="mt-2 h-2 overflow-hidden rounded-full bg-white/10">
+                  <div class="barra-ing h-full rounded-full bg-white" :style="'width:' + res.ocupacion.pct + '%'"></div>
                 </div>
               </div>
-            </template>
-          </div>
-          <p x-show="res.sinCosto > 0" class="border-t border-white/10 px-4 py-3 text-xs text-neutral-500"
-             x-text="res.sinCosto === 1 ? '1 trabajo del periodo aún no tiene costo capturado.' : res.sinCosto + ' trabajos del periodo aún no tienen costo capturado.'"></p>
-        </div>
-
-        <!-- Formas de pago -->
-        <div class="panel">
-          <div class="border-b border-white/10 px-4 py-3"><h3 class="text-sm font-semibold">Forma de pago</h3></div>
-          <p x-show="res.metodos.length === 0" class="p-5 text-center text-sm text-neutral-400">Sin pagos en este periodo.</p>
-          <div class="space-y-4 p-4" x-show="res.metodos.length > 0">
-            <template x-for="m in res.metodos" :key="m.nombre">
-              <div>
-                <div class="flex items-baseline justify-between gap-3 text-sm">
-                  <span class="truncate" x-text="m.nombre"></span>
-                  <span class="shrink-0 text-neutral-300" x-text="moneda0(m.total) + ' · ' + pct0(m.pct)"></span>
-                </div>
-                <div class="mt-1.5 h-2 overflow-hidden rounded-full bg-white/10">
-                  <div class="barra-ing h-full rounded-full bg-white" :style="'width:' + m.pct + '%'"></div>
-                </div>
+              <div class="space-y-4 p-4 sm:p-5">
+                <template x-for="p in res.ocupacion.porPropiedad" :key="p.nombre">
+                  <div>
+                    <div class="flex items-baseline justify-between gap-3 text-sm">
+                      <span class="truncate" x-text="p.nombre"></span>
+                      <span class="shrink-0 text-xs text-neutral-400" x-text="p.ocupadas + ' de ' + p.total + ' · ' + pct0(p.pct)"></span>
+                    </div>
+                    <div class="mt-1.5 h-2 overflow-hidden rounded-full bg-white/10">
+                      <div class="barra-ing h-full rounded-full bg-white" :style="'width:' + p.pct + '%'"></div>
+                    </div>
+                  </div>
+                </template>
               </div>
-            </template>
-          </div>
-        </div>
+            </div>
 
-        <!-- Reparto por propietario -->
-        <div class="panel lg:col-span-2 print:col-span-2" x-show="res.porPropietario.length > 0">
-          <div class="border-b border-white/10 px-4 py-3"><h3 class="text-sm font-semibold">Ingresos por propietario</h3></div>
-          <ul class="divide-y divide-white/10">
-            <template x-for="p in res.porPropietario" :key="p.nombre">
-              <li class="flex items-center justify-between gap-3 px-4 py-3">
-                <span class="min-w-0 truncate" x-text="p.nombre"></span>
-                <span class="shrink-0 text-right">
-                  <span class="font-semibold" x-text="moneda0(p.total)"></span>
-                  <span class="block text-xs text-neutral-500" x-text="pct0(p.pct)"></span>
-                </span>
-              </li>
-            </template>
-          </ul>
-          <p class="border-t border-white/10 px-4 py-3 text-xs text-neutral-500">
-            Reparto según el porcentaje de copropiedad de cada propiedad<span x-show="res.hayRepartoIgual"> (donde no hay porcentajes, en partes iguales)</span>.
-          </p>
-        </div>
+            <!-- Disponibles -->
+            <div class="panel">
+              <div class="border-b border-white/10 px-4 py-3.5 sm:px-5">
+                <p class="text-xs uppercase tracking-wider text-neutral-400">Unidades disponibles</p>
+                <p class="mt-1 text-2xl font-semibold" x-text="res.ocupacion.vacantes.length"></p>
+                <p class="mt-1 text-xs text-neutral-500" x-show="res.ocupacion.rentaPerdida > 0">
+                  Dejan de entrar ≈ <span x-text="moneda0(res.ocupacion.rentaPerdida)"></span> al mes (renta de referencia).
+                </p>
+              </div>
+              <p x-show="res.ocupacion.vacantes.length === 0" class="p-5 text-center text-sm text-neutral-400">Todas las unidades están rentadas.</p>
+              <div x-show="res.ocupacion.vacantes.length > 0" class="p-4 sm:p-5">
+                <div class="mb-2 flex justify-between gap-3 text-[11px] uppercase tracking-wider text-neutral-500">
+                  <span>Propiedad · Unidad</span><span>Renta de referencia</span>
+                </div>
+                <ul class="space-y-1.5 text-sm">
+                  <template x-for="v in res.ocupacion.vacantes.slice(0, 10)" :key="v.id">
+                    <li class="flex justify-between gap-3">
+                      <span class="min-w-0 truncate text-neutral-300"><span x-text="v.propiedad"></span> · <span x-text="v.unidad"></span></span>
+                      <span class="shrink-0 text-neutral-500" x-text="v.renta === null ? '—' : moneda0(v.renta)"></span>
+                    </li>
+                  </template>
+                </ul>
+                <p class="mt-2 text-xs text-neutral-500" x-show="res.ocupacion.vacantes.length > 10" x-text="'y ' + (res.ocupacion.vacantes.length - 10) + ' más'"></p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 6. Trabajos abiertos -->
+        <section id="rep-abiertos" class="scroll-mt-20" aria-labelledby="rep-abiertos-t">
+          <div class="mb-3 flex items-start gap-3">
+            <span class="rep-num" aria-hidden="true">6</span>
+            <div>
+              <h4 id="rep-abiertos-t" class="rep-titulo">Trabajos de mantenimiento abiertos</h4>
+              <p class="rep-sub">Trabajos que siguen pendientes o en proceso.</p>
+            </div>
+          </div>
+          <a href="#/mantenimientos" class="panel no-imprimir flex items-center justify-between gap-3 px-4 py-3.5 transition hover:bg-white/5 sm:px-5">
+            <span>
+              <span class="block text-2xl font-semibold" x-text="res.abiertos"></span>
+              <span class="block text-xs text-neutral-500" x-text="res.abiertos === 0 ? 'No hay trabajos abiertos' : (res.abiertos === 1 ? 'trabajo abierto' : 'trabajos abiertos')"></span>
+            </span>
+            <span class="text-sm text-neutral-300">Ver en Mantenimiento →</span>
+          </a>
+        </section>
       </div>
 
-      <p class="mt-6 text-center text-xs text-neutral-500">
-        Los ingresos cuentan los pagos por su fecha de cobro. Lo “por cobrar” es una estimación: periodos ya iniciados que no están cubiertos, a la renta actual del contrato.
-      </p>
+
+      <!-- Cómo leer este reporte -->
+      <details class="panel">
+        <summary class="cursor-pointer px-4 py-3 text-sm font-semibold sm:px-5">Cómo leer este reporte</summary>
+        <dl class="divide-y divide-white/10 border-t border-white/10 text-sm">
+          <div class="grid gap-0.5 px-4 py-3 sm:grid-cols-[11rem_1fr] sm:gap-4 sm:px-5">
+            <dt class="font-medium">Ingresos</dt>
+            <dd class="text-neutral-400">Pagos de renta cobrados dentro del periodo, contados por su fecha de cobro. Los pagos anulados no se cuentan.</dd>
+          </div>
+          <div class="grid gap-0.5 px-4 py-3 sm:grid-cols-[11rem_1fr] sm:gap-4 sm:px-5">
+            <dt class="font-medium">Gastos</dt>
+            <dd class="text-neutral-400">Costo de los trabajos de mantenimiento con fecha dentro del periodo. Los trabajos sin costo capturado no suman.</dd>
+          </div>
+          <div class="grid gap-0.5 px-4 py-3 sm:grid-cols-[11rem_1fr] sm:gap-4 sm:px-5">
+            <dt class="font-medium">Resultado</dt>
+            <dd class="text-neutral-400">Ingresos menos gastos.</dd>
+          </div>
+          <div class="grid gap-0.5 px-4 py-3 sm:grid-cols-[11rem_1fr] sm:gap-4 sm:px-5">
+            <dt class="font-medium">Cambio</dt>
+            <dd class="text-neutral-400">Compara contra el periodo anterior de la misma duración. ▲ es que subió, ▼ que bajó y un guion (—) que no hay con qué comparar.</dd>
+          </div>
+          <div class="grid gap-0.5 px-4 py-3 sm:grid-cols-[11rem_1fr] sm:gap-4 sm:px-5">
+            <dt class="font-medium">Por cobrar</dt>
+            <dd class="text-neutral-400">Estimación de las rentas de periodos ya iniciados que no están cubiertos por un pago, a la renta actual del contrato. Es la situación de hoy.</dd>
+          </div>
+          <div class="grid gap-0.5 px-4 py-3 sm:grid-cols-[11rem_1fr] sm:gap-4 sm:px-5">
+            <dt class="font-medium">Ocupación</dt>
+            <dd class="text-neutral-400">Unidades con un contrato vigente entre el total de unidades. Es la situación de hoy.</dd>
+          </div>
+        </dl>
+        <p class="border-t border-white/10 px-4 py-3 text-xs text-neutral-500 sm:px-5">Este reporte es informativo y no es un comprobante fiscal.</p>
+      </details>
+
     </div>
   </template>
 
@@ -346,7 +544,7 @@
           <tbody>
             <tr><td>Ingresos <span class="nota" x-text="'(' + (res.nPagos === 1 ? '1 pago' : res.nPagos + ' pagos') + ')'"></span></td><td class="num" x-text="moneda2(res.ingresos)"></td></tr>
             <tr><td>Gastos de mantenimiento <span class="nota" x-text="'(' + (res.nGastos === 1 ? '1 trabajo' : res.nGastos + ' trabajos') + ')'"></span></td><td class="num" x-text="moneda2(res.gastos)"></td></tr>
-            <tr class="total"><td>Neto (ingresos menos gastos)</td><td class="num" x-text="moneda2(res.neto)"></td></tr>
+            <tr class="total"><td>Resultado (ingresos menos gastos)</td><td class="num" x-text="moneda2(res.neto)"></td></tr>
             <tr><td>Ocupación</td><td class="num" x-text="res.ocupacion.total ? res.ocupacion.ocupadas + ' de ' + res.ocupacion.total + ' unidades rentadas (' + pct0(res.ocupacion.pct) + ')' : '—'"></td></tr>
             <tr><td>Por cobrar a la fecha <span class="nota">(estimado)</span></td><td class="num" x-text="moneda2(res.cobranza.adeudo) + ' · ' + (res.cobranza.n === 1 ? '1 contrato' : res.cobranza.n + ' contratos')"></td></tr>
           </tbody>
@@ -357,7 +555,7 @@
       <section x-show="res.serie.some(c => c.ingresos > 0 || c.gastos > 0)">
         <h2>Ingresos y gastos por periodo</h2>
         <table>
-          <thead><tr><th>Periodo</th><th class="num">Ingresos</th><th class="num">Gastos</th><th class="num">Neto</th></tr></thead>
+          <thead><tr><th>Periodo</th><th class="num">Ingresos</th><th class="num">Gastos</th><th class="num">Resultado</th></tr></thead>
           <tbody>
             <template x-for="c in res.serie.filter(x => x.ingresos > 0 || x.gastos > 0)" :key="c.desde">
               <tr><td x-text="c.etiqueta"></td><td class="num" x-text="moneda2(c.ingresos)"></td><td class="num" x-text="moneda2(c.gastos)"></td><td class="num" x-text="moneda2(c.ingresos - c.gastos)"></td></tr>
@@ -371,7 +569,7 @@
       <section x-show="res.porPropiedad.length > 0">
         <h2>Resultado por propiedad</h2>
         <table>
-          <thead><tr><th>Propiedad</th><th class="num">Ingresos</th><th class="num">% del total</th><th class="num">Gastos</th><th class="num">Neto</th></tr></thead>
+          <thead><tr><th>Propiedad</th><th class="num">Ingresos</th><th class="num">% del total</th><th class="num">Gastos</th><th class="num">Resultado</th></tr></thead>
           <tbody>
             <template x-for="p in res.porPropiedad" :key="p.nombre">
               <tr><td x-text="p.nombre"></td><td class="num" x-text="moneda2(p.total)"></td><td class="num" x-text="pct0(p.pct)"></td><td class="num" x-text="moneda2(p.gastos)"></td><td class="num" x-text="moneda2(p.neto)"></td></tr>
