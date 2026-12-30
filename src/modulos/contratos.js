@@ -2,6 +2,7 @@ import { supabase } from '../supabase.js';
 import { etiquetaUnidad } from '../utils.js';
 import { limpiar, normalizar, aNumero, crearMensajeError, conAviso } from '../utils.js';
 import { conTabla } from '../tabla.js';
+import { armarContrato } from '../contrato-texto.js';
 
 const FRECUENCIAS = [
   { valor: 'diario', etiqueta: 'Diario' },
@@ -68,6 +69,9 @@ export default function registrarContratos(Alpine) {
     errorForm: '',
     guardando: false,
     confirmandoEliminar: false,
+
+    doc: null,
+    imprimiendo: false,
 
     etiquetaUnidad,
     ...conAviso(),
@@ -228,6 +232,47 @@ export default function registrarContratos(Alpine) {
     cerrar() {
       if (!this.modal) return;
       this.modal = false;
+    },
+
+    // Arma el contrato con los datos guardados y abre el diálogo de impresión (o guardar como PDF)
+    async imprimirContrato() {
+      if (!this.editandoId || this.imprimiendo) return;
+      this.errorForm = '';
+      this.imprimiendo = true;
+      const { data, error } = await supabase
+        .from('contratos')
+        .select(`
+          id, fecha_inicio, fecha_fin, monto_renta, frecuencia_pago, dia_corte_mensual, dia_corte_semanal,
+          unidades(
+            identificador, nivel, tipo, dimensiones_m2, numero_recamaras, descripcion, numero_contrato_cfe, numero_contrato_agua,
+            propiedades(
+              nombre, direccion, entre_calles, codigo_postal, colonia, municipio, estado,
+              propiedad_propietarios(propietarios(nombre, tipo_persona, representante_legal, domicilio))
+            )
+          ),
+          arrendatarios(nombre, tipo_persona, representante_legal, domicilio, tipo_identificacion, numero_identificacion, aval_nombre)
+        `)
+        .eq('id', this.editandoId)
+        .single();
+      this.imprimiendo = false;
+
+      if (error || !data) {
+        console.error(error);
+        this.errorForm = 'No se pudo preparar el contrato. Intenta de nuevo.';
+        return;
+      }
+
+      this.doc = armarContrato(data);
+      await this.$nextTick();
+
+      // El navegador usa el título de la página como nombre del PDF
+      const tituloOriginal = document.title;
+      document.title = `Contrato de arrendamiento - ${data.arrendatarios?.nombre ?? ''} - ${data.unidades?.identificador ?? ''}`;
+      window.addEventListener('afterprint', () => {
+        document.title = tituloOriginal;
+        this.doc = null;
+      }, { once: true });
+      window.print();
     },
 
     // Al elegir la unidad, sugiere su renta de referencia (solo en contratos nuevos y si el campo está vacío)

@@ -364,7 +364,7 @@ body.modal-abierto {
   }
 
   /* Recibo: solo se imprime el recibo que está en pantalla (el reporte tiene su propio modo) */
-  body:where(:not(:has(.reporte-imprimible))) * {
+  body:where(:not(:has(.reporte-imprimible, .contrato-imprimible))) * {
     visibility: hidden;
   }
   .recibo-papel,
@@ -518,4 +518,147 @@ body.modal-abierto {
 @keyframes cargando-pulso {
   0%, 100% { opacity: 0.2; transform: scale(0.8); }
   40% { opacity: 1; transform: scale(1); }
+}
+
+/* Contrato: hoja en blanco y negro; los márgenes salen de la tabla (se repiten en cada página) */
+@page contrato {
+  margin: 0;
+}
+@media print {
+  .contrato-imprimible {
+    page: contrato;
+    font-size: 11pt;
+    line-height: 1.4;
+  }
+  .contrato-imprimible,
+  .contrato-imprimible * {
+    color: #000 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+  body:has(.contrato-imprimible) {
+    overflow: visible !important;
+  }
+  body:has(.contrato-imprimible) aside,
+  body:has(.contrato-imprimible) header,
+  body:has(.contrato-imprimible) .no-imprimir {
+    display: none !important;
+  }
+  body:has(.contrato-imprimible) main {
+    padding: 0 !important;
+  }
+  .contrato-tabla {
+    width: 100%;
+    border-collapse: collapse;
+  }
+  .contrato-tabla thead {
+    display: table-header-group;
+  }
+  .contrato-tabla tfoot {
+    display: table-footer-group;
+  }
+  .contrato-margen {
+    height: 16mm;
+  }
+  .contrato-cuerpo {
+    padding: 0 20mm;
+    vertical-align: top;
+    text-align: justify;
+  }
+  .contrato-cuerpo p {
+    margin: 0 0 6pt;
+    orphans: 3;
+    widows: 3;
+  }
+  .contrato-folio {
+    text-align: right;
+    font-size: 9pt;
+  }
+  .contrato-cuerpo h1 {
+    margin: 6pt 0 12pt;
+    text-align: center;
+    font-size: 15pt;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+  }
+  .contrato-cuerpo h2 {
+    margin: 14pt 0 6pt;
+    text-align: center;
+    font-size: 11.5pt;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    break-after: avoid;
+  }
+  .contrato-subtitulo {
+    font-weight: 700;
+    break-after: avoid;
+  }
+  .contrato-cuerpo ol {
+    margin: 0 0 6pt;
+    padding-left: 1.4em;
+    list-style: lower-alpha;
+  }
+  .contrato-cuerpo li {
+    margin-bottom: 3pt;
+  }
+  .contrato-clausula {
+    break-inside: auto;
+  }
+  /* Renglón por llenar: ocupa todo el espacio que queda en la línea */
+  .contrato-item-hueco {
+    display: flex;
+    align-items: baseline;
+    text-align: left;
+  }
+  .contrato-item-hueco > span {
+    padding: 0 0.4em;
+  }
+  .contrato-item-hueco > span:first-child,
+  .contrato-item-hueco > span:last-child {
+    padding-left: 0;
+  }
+  .contrato-item-hueco > .contrato-hueco {
+    flex: 1 1 auto;
+    min-width: 3em;
+    padding: 0;
+    border-bottom: 1px solid #000;
+  }
+  .contrato-cierre {
+    margin-top: 12pt !important;
+  }
+  .contrato-observaciones {
+    margin-top: 8pt;
+    break-inside: avoid;
+  }
+  .contrato-linea {
+    height: 18pt;
+    border-bottom: 1px solid #000;
+  }
+  .contrato-firmas {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 18pt 28pt;
+    margin-top: 30pt;
+    break-inside: avoid;
+    text-align: center;
+  }
+  .contrato-testigos {
+    margin-top: 22pt;
+  }
+  .contrato-firma {
+    flex: 1 1 40%;
+    min-width: 40%;
+  }
+  .contrato-firma p {
+    margin: 0;
+  }
+  .contrato-firma-linea {
+    border-bottom: 1px solid #000;
+    margin-bottom: 4pt;
+    height: 22pt;
+  }
+  .contrato-firma-rol {
+    font-weight: 700;
+  }
 }
