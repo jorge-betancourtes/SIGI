@@ -662,3 +662,11 @@ body.modal-abierto {
     font-weight: 700;
   }
 }
+
+/* Tailwind v4 deja el cursor normal en los botones: todos los botones activos muestran la manita */
+@layer base {
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+}

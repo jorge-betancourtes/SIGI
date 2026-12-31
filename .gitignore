@@ -23,3 +23,5 @@ dist-ssr
 *.sln
 *.sw?
 .env
+change_password.sql
+limpiar_base_datos.sql
