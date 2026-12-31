@@ -15,8 +15,7 @@ export default defineConfig({
       input: {
         main: "index.html",
         app: "app.html",
-        recuperar: 'recuperar.html',
-        restablecer: 'restablecer.html',
+
         verificar: 'verificar.html',
       },
     },
